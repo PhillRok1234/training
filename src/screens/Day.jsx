@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import ExerciseCard from '../components/ExerciseCard.jsx';
+import Meals from '../components/Meals.jsx';
 import Supplements from '../components/Supplements.jsx';
 import { dayMonth, isDay, longDay } from '../logic/dates.js';
 import { sessionExercises } from '../logic/exercises.js';
 import { targetFor } from '../logic/history.js';
 import { formatNumber } from '../logic/numbers.js';
+import { missingProtein } from '../logic/nutrition.js';
 import { addDays, isStrength, LABELS, moveSession } from '../logic/schedule.js';
 
 const RANK = { core: 1, stretch: 2 };
@@ -94,7 +96,7 @@ function Session({ session, store, gates, now }) {
   );
 }
 
-export default function Day({ store, date, today, now, go }) {
+export default function Day({ store, date, today, now, go, ai }) {
   const all = store.get('sessions');
   const list = all.filter((s) => s.date === date && s.status !== 'skipped').sort(byOrder);
   const settings = store.get('settings')[0] ?? {};
@@ -123,8 +125,9 @@ export default function Day({ store, date, today, now, go }) {
       )}
       {list.map((s) => <Session key={s.id} session={s} store={store} gates={{ backOk: !!settings.backOk }} now={now} />)}
       {!list.some((s) => s.kind === 'stretch') && <button className="wide" onClick={addStretch}>Dehnen ergänzen</button>}
-      <section><h2>Essen</h2><p>Ernährung kommt in Stufe 2.</p></section>
-      <Supplements store={store} date={date} creatineOk={!!settings.creatineOk} />
+      <Meals store={store} date={date} settings={settings} now={now} ai={ai} />
+      <Supplements store={store} date={date} creatineOk={!!settings.creatineOk}
+        missing={date === today ? missingProtein(store.get('meals'), settings, date) : null} />
     </main>
   );
 }

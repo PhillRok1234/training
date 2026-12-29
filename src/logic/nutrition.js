@@ -29,3 +29,22 @@ export function frequent(meals, limit = 5) {
   return [...groups.values()].filter((g) => g.length > 1).sort((a, b) => b.length - a.length).slice(0, limit)
     .map((g) => g.reduce((a, m) => (m.eatenAt > a.eatenAt ? m : a)));
 }
+
+const NUMBER = /\d+(?:[.,]\d+)?/g;
+const sameWord = (a, b) => a === b || (Math.min(a.length, b.length) > 1 && (a.startsWith(b) || b.startsWith(a)));
+
+/** Um wie viel sich eine Menge geändert hat. 1, wenn es nicht eindeutig ist: andere Einheit, mehrere Zahlen, leer. */
+export function amountFactor(from, to) {
+  const numbers = [from, to].map((t) => (t.match(NUMBER) ?? []).map((n) => Number(n.replace(',', '.'))));
+  const words = [from, to].map((t) => t.replace(NUMBER, '#').toLowerCase().split(/[\s,]+/).filter(Boolean));
+  if (words[0].length !== words[1].length || !words[0].every((w, i) => sameWord(w, words[1][i]))) return 1;
+  const changed = numbers[0].map((n, i) => [n, numbers[1][i]]).filter(([a, b]) => a !== b);
+  if (changed.length !== 1 || !changed[0][0] || !changed[0][1]) return 1;
+  return changed[0][1] / changed[0][0];
+}
+
+/** Gramm Eiweiß, die an diesem Tag noch fehlen. null ohne Tagesziel. */
+export function missingProtein(meals, settings, date) {
+  const goal = targets(settings, Number(date.slice(0, 4)));
+  return goal && Math.max(0, Math.round(goal.proteinG - dayTotals(meals, date).proteinG));
+}

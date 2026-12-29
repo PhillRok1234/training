@@ -54,3 +54,19 @@ em.strength{background:var(--strength)}em.intervals{background:var(--intervals)}
 .fields{display:grid;align-items:end;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
 .fields input{font-size:28px;text-align:center;font-weight:600}
 .login{padding-top:20vh}.login form{display:grid;gap:14px;margin-top:20px}
+textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid #4a545b;border-radius:10px;padding:10px;width:100%;display:block}
+.file{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--btn);color:var(--text);border-radius:10px;padding:10px 14px;min-height:46px;position:relative}
+.file input{position:absolute;inset:0;opacity:0;min-height:0}
+.file:focus-within{outline:3px solid var(--easy);outline-offset:2px}
+.gap{margin-top:14px}
+.capture .go,.review .go{margin-top:12px}
+fieldset{border:0;border-top:1px solid #333b41;margin:12px 0 0;padding:0;min-width:0}
+.review .fields input{font-size:17px;font-weight:400;text-align:left}
+.fields.four{grid-template-columns:repeat(4,1fr);gap:6px;font-size:14px}
+.meal{display:flex;align-items:center;border-top:1px solid #333b41;margin-top:10px}
+.meal p{flex:1;color:var(--text)}.meal button{padding:10px 8px;font-size:15px}
+.meter{margin:12px 0}.meter .head span{color:var(--text);font-weight:400}
+.meter.small{font-size:15px;margin:8px 0}
+[role=progressbar]{height:12px;border-radius:6px;background:var(--btn);overflow:hidden;margin-top:4px}
+.small [role=progressbar]{height:6px}
+[role=progressbar] i{display:block;height:100%;background:var(--go)}

@@ -8,6 +8,9 @@ import { createRemote } from './lib/remote.js';
 import { createStore } from './lib/store.js';
 import { createBeeper } from './lib/beeper.js';
 import { createWakeLock } from './lib/wakelock.js';
+import { createAnalyze } from './lib/analyze.js';
+import { shrink } from './lib/photo.js';
+import { createSpeech } from './lib/speech.js';
 import { signedInAfter } from './lib/session.js';
 import './styles.css';
 
@@ -20,6 +23,7 @@ const sound = {
   start() { screenOn.on(); return beeper.start(); },
   stop() { screenOn.off(); beeper.stop(); },
 };
+const ai = { analyze: createAnalyze(supabase), speech: createSpeech(window), shrink };
 let showUpdate = () => {};
 // Nie von selbst neu laden: das könnte mitten im Training passieren.
 const updateSW = registerSW({ onNeedRefresh: () => showUpdate() });
@@ -44,7 +48,7 @@ function Root() {
 
   if (!signedIn) return <Login auth={supabase.auth} />;
   const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); store.clear(); setSignedIn(false); };
-  return <App store={store} now={now} beeper={sound} onLogout={logout} update={update ? () => updateSW(true) : null} />;
+  return <App store={store} now={now} beeper={sound} onLogout={logout} ai={ai} update={update ? () => updateSW(true) : null} />;
 }
 
 createRoot(document.getElementById('root')).render(<Root />);

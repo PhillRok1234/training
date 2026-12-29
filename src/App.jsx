@@ -7,7 +7,7 @@ import Timed from './screens/Timed.jsx';
 import { dayInBerlin, isDay } from './logic/dates.js';
 import { isStrength } from './logic/schedule.js';
 
-export default function App({ store, now, beeper, onLogout, update }) {
+export default function App({ store, now, beeper, onLogout, update, ai }) {
   useSyncExternalStore(store.subscribe, store.version);
   const [hash, setHash] = useState(window.location.hash);
   const [, refresh] = useState(0);
@@ -35,7 +35,7 @@ export default function App({ store, now, beeper, onLogout, update }) {
   return (
     <>
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
-      <Day key={day} store={store} date={day} today={today} now={now} go={go} />
+      <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />
     </>
   );
 }

@@ -19,9 +19,10 @@ export function makeStore({ settings, sets = [], sessions, meals = [], activitie
   return createStore({ remote, storage });
 }
 export const beeper = () => ({ start: vi.fn(async () => true), schedule: vi.fn(), cancel: vi.fn(), stop: vi.fn(), running: () => true });
-export function open(hash, { store = makeStore(), now = () => new Date('2027-01-05T09:00:00+01:00'), beep = beeper() } = {}) {
+export function open(hash, { store = makeStore(), now = () => new Date('2027-01-05T09:00:00+01:00'), beep = beeper(), ai = {} } = {}) {
   window.location.hash = hash;
-  render(<App store={store} now={now} beeper={beep} onLogout={() => {}} />);
+  render(<App store={store} now={now} beeper={beep} onLogout={() => {}}
+    ai={{ analyze: vi.fn(async () => { throw new Error('unerwarteter KI-Aufruf'); }), speech: { available: false }, shrink: async () => ({ mediaType: 'image/jpeg', data: 'AAAA' }), ...ai }} />);
   return { store, beep };
 }
 window.scrollTo = () => {}; // jsdom kann nicht scrollen
