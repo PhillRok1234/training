@@ -89,6 +89,12 @@ test('Beobachter erfahren Änderungen', async () => {
   await store.put('sets', { ...row, reps: 1 });
   expect(fn).not.toHaveBeenCalled();
 });
+test('Laden holt auch Essen und Aktivitäten', async () => {
+  await remote.upsert('meals', { id: 'm' });
+  await remote.upsert('activities', { id: 'x' });
+  await store.load();
+  expect([store.get('meals'), store.get('activities')]).toEqual([[{ id: 'm' }], [{ id: 'x' }]]);
+});
 test('Abmelden leert den lokalen Speicher', async () => {
   await store.put('sets', row);
   store.clear();

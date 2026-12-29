@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
-const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log'];
+const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log', 'meals', 'activities'];
 let db;
 
 const as = async (role, uid, fn) => db.transaction(async (tx) => {
@@ -21,11 +21,14 @@ beforeAll(async () => {
     grant usage on schema auth, public to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`);
   await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/002_stufe2.sql', 'utf8'));
   await db.exec(`insert into exercises(id, name, kind) values ('pushup', 'Liegestütz', 'reps');
     insert into settings(id, user_id) values ('settings-a', '${A}');
     insert into sessions(id, user_id, date, kind) values ('s1', '${A}', '2027-01-05', 'strength_a');
     insert into sets(id, user_id, session_id, exercise_name, set_no, kind) values ('x1', '${A}', 's1', 'Liegestütz', 1, 'work');
-    insert into supplement_log(id, user_id, date, item) values ('l1', '${A}', '2027-01-05', 'protein');`);
+    insert into supplement_log(id, user_id, date, item) values ('l1', '${A}', '2027-01-05', 'protein');
+    insert into meals(id, user_id, date, title, source, items, kcal, protein_g, carbs_g, fat_g) values ('m1', '${A}', '2027-01-05', 'Skyr', 'text', '[]', 120, 22, 8, 0);
+    insert into activities(id, user_id, date, kind, name, minutes) values ('a1', '${A}', '2027-01-05', 'sport', 'Tennis', 60);`);
 });
 
 test.each(TABLES)('%s: ohne Anmeldung nichts lesbar', async (t) => {
@@ -44,3 +47,20 @@ test('A kann ohne user_id anlegen', async () =>
   expect((await as('authenticated', A, (tx) => tx.query(`insert into sets(id, exercise_name, set_no, kind) values ('x3', 'x', 1, 'work') returning user_id`))).rows[0].user_id).toBe(A));
 test('Übungen kann niemand ändern', () =>
   expect(as('authenticated', A, (tx) => tx.query(`insert into exercises(id, name, kind) values ('y', 'y', 'reps')`))).rejects.toThrow());
+
+const take = (uid) => as('authenticated', uid, (tx) => tx.query('select take_ai_call() as ok')).then((r) => r.rows[0].ok);
+test('30 Analysen am Tag, die 31. nicht, je Konto', async () => {
+  for (let i = 0; i < 30; i++) expect(await take(A)).toBe(true);
+  expect(await take(A)).toBe(false);
+  expect(await take(B)).toBe(true);
+});
+test('gestrige Analysen zählen heute nicht', async () => {
+  await db.exec('update ai_calls set day = day - 1');
+  expect(await take(A)).toBe(true);
+});
+test('Zähler lässt sich weder lesen noch löschen', async () => {
+  await expect(as('authenticated', A, (tx) => tx.query('delete from ai_calls'))).rejects.toThrow(/permission denied/);
+  await expect(as('authenticated', A, (tx) => tx.query('select * from ai_calls'))).rejects.toThrow(/permission denied/);
+});
+test('ohne Anmeldung kein Zählen', () =>
+  expect(as('anon', null, (tx) => tx.query('select take_ai_call()'))).rejects.toThrow(/permission denied/));

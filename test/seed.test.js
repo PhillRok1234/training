@@ -37,4 +37,5 @@ test('Umwandlung hin und zurück', () => {
   expect(toDb(row)).toEqual({ id: 'x', session_id: 's', weight_kg: 12.5, back_pain: true });
   expect(fromDb(toDb(row))).toEqual(row);
 });
+test('Nährwerte aus der Datenbank sind Zahlen', () => expect(fromDb({ protein_g: '22.5', kcal: '120', kcal_target: null })).toEqual({ proteinG: 22.5, kcal: 120, kcalTarget: null }));
 test('Zahlen aus der Datenbank sind Zahlen', () => expect(fromDb({ step_kg: '2.5', weight_kg: null })).toEqual({ stepKg: 2.5, weightKg: null }));

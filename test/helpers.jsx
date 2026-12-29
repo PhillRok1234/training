@@ -5,13 +5,13 @@ import { catalog } from '../src/data/catalog.js';
 import { buildPlan } from '../src/logic/schedule.js';
 import App from '../src/App.jsx';
 
-export function makeStore({ settings, sets = [], sessions } = {}) {
+export function makeStore({ settings, sets = [], sessions, meals = [], activities = [] } = {}) {
   const m = new Map();
   const data = {
     exercises: catalog,
     settings: [{ id: 'settings', backOk: false, creatineOk: false, weightKg: null, heightCm: null, ...settings }],
     sessions: sessions ?? buildPlan().map((s) => ({ place: 'gym', items: null, status: 'planned', finishedAt: null, ...s })),
-    sets, supplementLog: [],
+    sets, supplementLog: [], meals, activities,
   };
   m.set('training.v1', JSON.stringify({ tables: data, queue: [] }));
   const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };

@@ -1,4 +1,4 @@
-const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplementLog'];
+const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplementLog', 'meals', 'activities'];
 const KEY = 'training.v1';
 
 /** Lokaler Bestand plus Ausgangskorb. Anzeige kommt immer von hier, nie direkt vom Server. */
