@@ -13,12 +13,15 @@ import { addDays, isStrength, LABELS, moveSession } from '../logic/schedule.js';
 const RANK = { core: 1, stretch: 2 };
 export const byOrder = (a, b) => (RANK[a.kind] ?? 0) - (RANK[b.kind] ?? 0) || (a.id < b.id ? -1 : 1);
 
-const about = (s) => ({
+export const about = (s) => ({
   intervals: `${s.rounds} × 4 Min. hart auf dem Crosstrainer`,
   easy: `${s.minutes} Min. auf dem Crosstrainer, du kannst noch reden`,
   core: `${s.rounds === 2 ? 12 : 8} Min., Curl-up, Seitstütz und Bird Dog${s.optional ? ' (optional)' : ''}`,
   stretch: `15 Min., unterer Rücken und Hüfte${s.optional ? ' (optional)' : ''}`,
 }[s.kind]);
+
+export const nextSession = (sessions, date) => sessions.filter((s) => s.date > date && s.status === 'planned')
+  .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : byOrder(a, b)))[0];
 
 function Move({ session, store, close }) {
   const [date, setDate] = useState(session.date);
@@ -101,7 +104,7 @@ export default function Day({ store, date, today, now, go, ai }) {
   const all = store.get('sessions');
   const list = all.filter((s) => s.date === date && s.status !== 'skipped').sort(byOrder);
   const settings = store.get('settings')[0] ?? {};
-  const next = all.filter((s) => s.date > date && s.status === 'planned').sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : byOrder(a, b)))[0];
+  const next = nextSession(all, date);
   const addStretch = () => {
     let id = `${date}-stretch`;
     for (let n = 2; all.some((s) => s.id === id); n++) id = `${date}-stretch-${n}`;
@@ -114,10 +117,6 @@ export default function Day({ store, date, today, now, go, ai }) {
         <h1>{longDay(date)}</h1>
         <button aria-label="Nächster Tag" onClick={() => go(`#/tag/${addDays(date, 1)}`)}>›</button>
       </header>
-      <div className="row">
-        {date !== today && <button onClick={() => go('#/')}>Heute</button>}
-        <button onClick={() => go(`#/kalender/${date}`)}>Kalender</button>
-      </div>
       {!list.length && (
         <section>
           <p>{date === today ? 'Heute ist nichts geplant.' : 'An diesem Tag ist nichts geplant.'}</p>

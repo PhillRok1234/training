@@ -30,7 +30,6 @@ export default function Calendar({ store, today, start, go }) {
         })}
       </div>
       <p className="legend"><em className="strength" /> Kraft <em className="intervals" /> Intervalle <em className="easy" /> Locker <em className="core" /> Rücken <em className="stretch" /> Dehnen</p>
-      <button className="wide" onClick={() => go('#/')}>Heute</button>
       <button className="wide" onClick={() => go('#/einstellungen')}>Einstellungen</button>
     </main>
   );

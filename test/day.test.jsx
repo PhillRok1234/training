@@ -5,13 +5,13 @@ import { open, makeStore } from './helpers.jsx';
 afterEach(cleanup);
 const btn = (name) => screen.getByRole('button', { name });
 
-test('startet auf dem heutigen Tag mit Kraft A', () => {
-  open('');
+test('Tag mit Kraft A', () => {
+  open('#/tag/2027-01-05');
   expect(screen.getByRole('heading', { name: 'Di 5. Januar' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Kraft A' })).toBeTruthy();
 });
 test('heute richtet sich nach Berlin', () => {
-  open('', { now: () => new Date('2027-01-05T23:30:00Z') });
+  open('#/tag', { now: () => new Date('2027-01-05T23:30:00Z') });
   expect(screen.getByRole('heading', { name: 'Mi 6. Januar' })).toBeTruthy();
 });
 test('zu Hause andere Übungen', async () => {
@@ -57,13 +57,13 @@ test('nach Mitternacht beendet zählt zum geplanten Tag', async () => {
   const { store } = open('#/tag/2027-01-05', { now: () => new Date('2027-01-06T00:20:00+01:00') });
   await userEvent.click(btn('Als erledigt markieren'));
   expect(store.get('sessions').find((s) => s.id === '2027-01-05-strength_a')).toMatchObject({ date: '2027-01-05', status: 'done' });
-  await userEvent.click(btn('Kalender'));
+  await userEvent.click(screen.getByRole('link', { name: 'Kalender' }));
   expect(screen.getByRole('link', { name: '5. Januar, Kraft A, erledigt' })).toBeTruthy();
   expect(screen.getByRole('link', { name: '6. Januar, Lockeres Cardio, Rückenblock, Dehnen' })).toBeTruthy();
 });
 test('Kalender: Tag öffnen', async () => {
-  open('#/');
-  await userEvent.click(btn('Kalender'));
+  open('#/tag/2027-01-05');
+  await userEvent.click(screen.getByRole('link', { name: 'Kalender' }));
   await userEvent.click(screen.getByRole('link', { name: '15. Januar, Kraft B, Dehnen' }));
   expect(await screen.findByRole('heading', { name: 'Fr 15. Januar' })).toBeTruthy();
 });

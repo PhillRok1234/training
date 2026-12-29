@@ -4,6 +4,8 @@ import Day from './screens/Day.jsx';
 import Settings from './screens/Settings.jsx';
 import Strength from './screens/Strength.jsx';
 import Timed from './screens/Timed.jsx';
+import Nav from './components/Nav.jsx';
+import Overview from './screens/Overview.jsx';
 import { dayInBerlin, isDay } from './logic/dates.js';
 import { isStrength } from './logic/schedule.js';
 
@@ -25,8 +27,6 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
   const today = dayInBerlin(now());
   const [, route, arg] = decodeURIComponent(hash).split('/');
   const day = isDay(arg ?? '') ? arg : today;
-  if (route === 'kalender') return <Calendar store={store} today={today} start={day} go={go} />;
-  if (route === 'einstellungen') return <Settings store={store} go={go} onLogout={onLogout} year={Number(today.slice(0, 4))} />;
   const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
   if (session) {
     const Screen = isStrength(session.kind) ? Strength : Timed;
@@ -35,7 +35,11 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
   return (
     <>
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
-      <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />
+      {route === 'kalender' ? <Calendar store={store} today={today} start={day} go={go} />
+        : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} year={Number(today.slice(0, 4))} />
+          : route === 'tag' ? <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />
+            : <Overview store={store} today={today} />}
+      <Nav route={route} day={day} today={today} />
     </>
   );
 }
