@@ -26,7 +26,7 @@ export default function App({ store, now, beeper, onLogout, update }) {
   const [, route, arg] = decodeURIComponent(hash).split('/');
   const day = isDay(arg ?? '') ? arg : today;
   if (route === 'kalender') return <Calendar store={store} today={today} start={day} go={go} />;
-  if (route === 'einstellungen') return <Settings store={store} go={go} onLogout={onLogout} />;
+  if (route === 'einstellungen') return <Settings store={store} go={go} onLogout={onLogout} year={Number(today.slice(0, 4))} />;
   const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
   if (session) {
     const Screen = isStrength(session.kind) ? Strength : Timed;

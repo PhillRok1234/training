@@ -1,29 +1,33 @@
 import React, { useState } from 'react';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
+import { targets } from '../logic/nutrition.js';
 
-function NumberField({ label, value, onSave }) {
+function NumberField({ label, value, onSave, placeholder, valid = () => true, hint = 'Bitte eine Zahl eingeben.' }) {
   const [text, setText] = useState(null); // null: nicht bearbeitet, es gilt der gespeicherte Wert
   const [bad, setBad] = useState(false);
   const commit = () => {
     if (text === null) return;
     const n = parseNumber(text);
-    setBad(Number.isNaN(n));
-    if (Number.isNaN(n)) return;
+    const wrong = Number.isNaN(n) || (n !== null && !valid(n));
+    setBad(wrong);
+    if (wrong) return;
     setText(null);
     if (n !== value) onSave(n);
   };
   return (
     <>
-      <label className="field">{label}<input inputMode="decimal" value={text ?? formatNumber(value)} onChange={(e) => setText(e.target.value)} onBlur={commit} /></label>
-      {bad && <p role="alert">Bitte eine Zahl eingeben.</p>}
+      <label className="field">{label}<input inputMode="decimal" placeholder={placeholder} value={text ?? formatNumber(value)} onChange={(e) => setText(e.target.value)} onBlur={commit} /></label>
+      {bad && <p role="alert">{hint}</p>}
     </>
   );
 }
 
-export default function Settings({ store, go, onLogout }) {
+export default function Settings({ store, go, onLogout, year }) {
   const row = store.get('settings')[0] ?? { id: 'settings', backOk: false, creatineOk: false, weightKg: null, heightCm: null };
   const save = (change) => store.put('settings', { ...(store.get('settings')[0] ?? row), ...change });
   const waiting = store.pending();
+  const computed = targets({ ...row, kcalTarget: null, proteinTarget: null, fatTarget: null }, year);
+  const positive = (n) => n > 0;
   return (
     <main>
       <header className="bar"><button aria-label="Zurück" onClick={() => go('#/')}>‹</button><h1>Einstellungen</h1><span /></header>
@@ -38,6 +42,22 @@ export default function Settings({ store, go, onLogout }) {
         <h2>Körper</h2>
         <NumberField label="Gewicht in kg" value={row.weightKg ?? null} onSave={(weightKg) => save({ weightKg })} />
         <NumberField label="Größe in cm" value={row.heightCm ?? null} onSave={(heightCm) => save({ heightCm })} />
+        <NumberField label="Geburtsjahr" value={row.birthYear ?? null} onSave={(birthYear) => save({ birthYear })}
+          valid={(n) => Number.isInteger(n) && n > 1900 && n < year} hint="Bitte vierstellig eingeben, zum Beispiel 1990." />
+        <p>Rechenformel für den Kalorienbedarf</p>
+        <div className="row">
+          {[['m', 'Mann'], ['f', 'Frau']].map(([sex, name]) => (
+            <button key={sex} aria-pressed={row.sex === sex} onClick={() => save({ sex })}>{name}</button>
+          ))}
+        </div>
+      </section>
+      <section>
+        <h2>Tagesziele</h2>
+        <p>Leer heißt: Die App rechnet selbst. {!computed && 'Dafür fehlen noch Angaben unter „Körper“.'}</p>
+        {[['Kalorien am Tag', 'kcalTarget', 'kcal'], ['Eiweiß in g', 'proteinTarget', 'proteinG'], ['Fett in g', 'fatTarget', 'fatG']].map(([label, key, from]) => (
+          <NumberField key={key} label={label} value={row[key] ?? null} placeholder={computed ? String(computed[from]) : ''} valid={positive}
+            hint="Bitte eine Zahl über 0 eingeben." onSave={(n) => save({ [key]: n })} />
+        ))}
       </section>
       <section>
         {waiting > 0 && <p>{waiting === 1 ? '1 Eintrag ist' : `${waiting} Einträge sind`} noch nicht übertragen.</p>}

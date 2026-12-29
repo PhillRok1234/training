@@ -120,3 +120,20 @@ test('Rückenblock läuft mit eigenem Hinweis', () => {
   expect(screen.getByText(/Zieht es im Rücken oder ins Bein, auslassen/)).toBeTruthy();
   expect(screen.getByText(/Dauer 8 Min/)).toBeTruthy();
 });
+test('Einstellungen: Geburtsjahr, Formel und eigenes Ziel', async () => {
+  const { store } = open('#/einstellungen', { store: makeStore({ settings: { weightKg: 80, heightCm: 180 } }) });
+  await userEvent.type(screen.getByLabelText('Geburtsjahr'), '1987');
+  await userEvent.click(btn('Mann'));
+  const kcal = screen.getByLabelText('Kalorien am Tag');
+  expect(kcal.placeholder).toBe('2950');
+  await userEvent.type(kcal, '2500');
+  await userEvent.tab();
+  expect(store.get('settings')[0]).toMatchObject({ birthYear: 1987, sex: 'm', kcalTarget: 2500 });
+});
+test('Einstellungen: unmögliches Geburtsjahr wird nicht gespeichert', async () => {
+  const { store } = open('#/einstellungen');
+  await userEvent.type(screen.getByLabelText('Geburtsjahr'), '84');
+  await userEvent.tab();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(store.get('settings')[0].birthYear ?? null).toBeNull();
+});
