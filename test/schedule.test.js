@@ -1,18 +1,18 @@
-import { buildPlan, moveSession } from '../src/logic/schedule.js';
+import { buildPlan, isStrength, moveSession } from '../src/logic/schedule.js';
 
 const plan = buildPlan();
 const on = (d) => plan.filter((s) => s.date === d).map((s) => s.kind);
 const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
-test('Start', () => expect(on('2027-01-04')).toEqual(['intervals', 'stretch']));
-test('Woche 1 Freitag locker', () => expect(on('2027-01-08')).toEqual(['easy', 'stretch']));
+test('Start', () => expect(on('2027-01-04')).toEqual(['intervals', 'core', 'stretch']));
+test('Woche 1 Freitag locker', () => expect(on('2027-01-08')).toEqual(['easy', 'core', 'stretch']));
 test('erste Intervalle nur 3 Runden', () => {
   const iv = plan.filter((s) => s.kind === 'intervals');
   expect(iv[0].rounds).toBe(3);
   expect(iv.slice(1).every((s) => s.rounds === 4)).toBe(true);
 });
 test('zweite Woche mit verschobenen Tagen', () => {
-  expect(on('2027-01-13')).toEqual(['intervals', 'stretch']);
+  expect(on('2027-01-13')).toEqual(['intervals', 'core', 'stretch']);
   expect(on('2027-01-14')).toEqual([]);
   expect(on('2027-01-15')).toEqual(['strength_b', 'stretch']);
   expect(on('2027-01-16')).toEqual([]);
@@ -20,7 +20,7 @@ test('zweite Woche mit verschobenen Tagen', () => {
 });
 test('letzte Woche', () => {
   expect(on('2027-01-28')).toEqual(['strength_b']);
-  expect(on('2027-01-29')).toEqual(['intervals', 'stretch']);
+  expect(on('2027-01-29')).toEqual(['intervals', 'core', 'stretch']);
   expect(on('2027-01-30')).toEqual([]);
 });
 test('nie zwei Krafttage hintereinander', () => {
@@ -35,3 +35,13 @@ test('Verschieben warnt und behält die id', () => {
   expect(r.sessions.find((s) => s.id === '2027-01-05-strength_a').date).toBe('2027-01-06');
 });
 test('Verschieben ohne Konflikt', () => expect(moveSession(plan, '2027-01-04-intervals', '2027-01-06').warning).toBe(null));
+
+test('Rückenblock genau an Dehntagen ohne Kraft', () => {
+  const days = [...new Set(plan.map((s) => s.date))];
+  for (const d of days) expect(on(d).includes('core'), d).toBe(on(d).includes('stretch') && !on(d).some(isStrength));
+});
+test('Rückenblock wird ab 18.01. länger', () => {
+  expect(plan.find((s) => s.id === '2027-01-15-core')).toBeUndefined();
+  expect(plan.find((s) => s.id === '2027-01-13-core').rounds).toBe(1);
+  expect(plan.find((s) => s.id === '2027-01-18-core').rounds).toBe(2);
+});

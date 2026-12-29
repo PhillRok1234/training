@@ -1,14 +1,21 @@
 import React, { useEffect, useMemo } from 'react';
 import { Pictures } from '../components/ExerciseCard.jsx';
 import { clock, SoundHint, useClock } from '../components/Countdown.jsx';
-import { easyTimeline, intervalTimeline, stretchTimeline, totalMs } from '../logic/timeline.js';
+import { coreTimeline, easyTimeline, intervalTimeline, stretchTimeline, totalMs } from '../logic/timeline.js';
 
 const INTRO = {
   intervals: 'Hart heißt: nach 2 Minuten kannst du nur noch einzelne Wörter sagen. Locker heißt: Puls wieder runter.',
   easy: 'So locker, dass du dich dabei unterhalten könntest.',
+  core: 'Anspannen und ruhig weiteratmen. Zieht es im Rücken oder ins Bein, auslassen.',
   stretch: 'Ziehen ist in Ordnung, Schmerz nicht. Dann die Übung auslassen.',
 };
-const build = (s) => (s.kind === 'intervals' ? intervalTimeline(s.rounds ?? 4) : s.kind === 'easy' ? easyTimeline(s.minutes ?? 40) : stretchTimeline());
+const BUILD = {
+  intervals: (s) => intervalTimeline(s.rounds ?? 4),
+  easy: (s) => easyTimeline(s.minutes ?? 40),
+  core: (s) => coreTimeline(s.rounds ?? 1),
+  stretch: stretchTimeline,
+};
+const build = (s) => BUILD[s.kind](s);
 
 function Running({ segments, run, setRun, now, beeper, catalog, finish }) {
   const at = useClock({ segments, startedAt: run.startedAt, pausedAt: run.pausedAt, now, beeper });

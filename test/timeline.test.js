@@ -1,4 +1,4 @@
-import { intervalTimeline, easyTimeline, stretchTimeline, positionAt, cuesFrom } from '../src/logic/timeline.js';
+import { coreTimeline, intervalTimeline, easyTimeline, stretchTimeline, positionAt, cuesFrom } from '../src/logic/timeline.js';
 import { catalog } from '../src/data/catalog.js';
 
 const sum = (s) => s.reduce((a, x) => a + x.seconds, 0);
@@ -27,3 +27,21 @@ test('Tonmarken', () =>
 test('keine vergangenen Töne', () => expect(cuesFrom([{ seconds: 10 }, { seconds: 10 }], 8500)[0]).toEqual({ inMs: 500, type: 'short' }));
 test('Wechsel nur mit langem Ton', () =>
   expect(cuesFrom([{ seconds: 5, tone: 'switch' }], 0)).toEqual([{ inMs: 5000, type: 'long' }]));
+
+const holds = (level) => coreTimeline(level).filter((s) => s.tone === 'work');
+test('Rückenblock Stufe 1: je Übung 12 Mal 10 Sek.', () => {
+  expect(holds(1)).toHaveLength(36);
+  expect(holds(1).every((s) => s.seconds === 10)).toBe(true);
+});
+test('Rückenblock Stufe 2: je Übung 18 Mal', () => expect(holds(2)).toHaveLength(54));
+test('Rückenblock: Reihenfolge und Seitenwechsel', () => {
+  expect([...new Set(holds(1).map((s) => s.exerciseId))]).toEqual(['curl_up', 'side_plank', 'bird_dog']);
+  expect(holds(1).slice(0, 4).map((s) => s.side)).toEqual(['links', 'rechts', 'links', 'rechts']);
+});
+test('Rückenblock: dazwischen 3 Sek. lösen, Übungen im Katalog', () => {
+  const t = coreTimeline(1);
+  expect(t.filter((s) => s.tone === 'switch').every((s) => s.seconds === 3)).toBe(true);
+  expect(t.at(-1).tone).toBe('work');
+  const ids = catalog.map((x) => x.id);
+  for (const s of t) expect(ids).toContain(s.exerciseId);
+});

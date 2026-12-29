@@ -7,11 +7,13 @@ import { targetFor } from '../logic/history.js';
 import { formatNumber } from '../logic/numbers.js';
 import { addDays, isStrength, LABELS, moveSession } from '../logic/schedule.js';
 
-export const byOrder = (a, b) => (a.kind === 'stretch') - (b.kind === 'stretch') || (a.id < b.id ? -1 : 1);
+const RANK = { core: 1, stretch: 2 };
+export const byOrder = (a, b) => (RANK[a.kind] ?? 0) - (RANK[b.kind] ?? 0) || (a.id < b.id ? -1 : 1);
 
 const about = (s) => ({
   intervals: `${s.rounds} × 4 Min. hart auf dem Crosstrainer`,
   easy: `${s.minutes} Min. auf dem Crosstrainer, du kannst noch reden`,
+  core: `${s.rounds === 2 ? 12 : 8} Min., Curl-up, Seitstütz und Bird Dog${s.optional ? ' (optional)' : ''}`,
   stretch: `15 Min., unterer Rücken und Hüfte${s.optional ? ' (optional)' : ''}`,
 }[s.kind]);
 

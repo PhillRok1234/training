@@ -59,7 +59,7 @@ test('nach Mitternacht beendet zählt zum geplanten Tag', async () => {
   expect(store.get('sessions').find((s) => s.id === '2027-01-05-strength_a')).toMatchObject({ date: '2027-01-05', status: 'done' });
   await userEvent.click(btn('Kalender'));
   expect(screen.getByRole('link', { name: '5. Januar, Kraft A, erledigt' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: '6. Januar, Lockeres Cardio, Dehnen' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '6. Januar, Lockeres Cardio, Rückenblock, Dehnen' })).toBeTruthy();
 });
 test('Kalender: Tag öffnen', async () => {
   open('#/');
@@ -108,4 +108,15 @@ test('Einstellungen vor dem Laden geöffnet: Antippen löscht das Gewicht nicht'
   await userEvent.click(screen.getByLabelText('Gewicht in kg'));
   await userEvent.tab();
   expect(store.get('settings')[0].weightKg).toBe(85);
+});
+
+test('Rückenblock steht vor dem Dehnen', () => {
+  open('#/tag/2027-01-04');
+  const names = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  expect(names.slice(0, 3)).toEqual(['Intervalle', 'Rückenblock', 'Dehnen']);
+});
+test('Rückenblock läuft mit eigenem Hinweis', () => {
+  open('#/einheit/2027-01-04-core');
+  expect(screen.getByText(/Zieht es im Rücken oder ins Bein, auslassen/)).toBeTruthy();
+  expect(screen.getByText(/Dauer 8 Min/)).toBeTruthy();
 });

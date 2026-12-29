@@ -24,6 +24,7 @@ const list = [
   // Rumpf
   r('dead_bug', 'Dead Bug', 60, { perSide: true, altId: 'bird_dog', cue: 'Gegenüberliegenden Arm und Bein langsam strecken.', backNote: 'Unterer Rücken bleibt die ganze Zeit am Boden.' }),
   r('bird_dog', 'Bird Dog', 60, { perSide: true, altId: 'dead_bug', cue: 'Vierfüßler, Arm und Gegenbein strecken, 3 Sekunden halten.', backNote: 'Becken ruhig, Bein nur bis Hüfthöhe.' }),
+  t('curl_up', 'Curl-up nach McGill', 60, { perSide: true, altId: 'dead_bug', cue: 'Ein Bein gestreckt, eins angestellt, Hände unter dem unteren Rücken. Kopf und Schultern nur wenige Zentimeter anheben.', backNote: 'Der untere Rücken bleibt neutral. Kein Sit-up.' }),
   t('side_plank', 'Seitstütz', 60, { perSide: true, altId: 'dead_bug', cue: 'Auf dem Unterarm, Hüfte hoch. Leichter: Knie am Boden.', backNote: 'Körper bleibt eine Linie.' }),
   w('pallof_press', 'Pallof Press am Kabelzug', 2.5, 60, { perSide: true, altId: 'dead_bug', cue: 'Seitlich zum Kabel, Griff vor der Brust gerade nach vorn drücken.', backNote: 'Nicht zum Kabel drehen lassen.' }),
   // Dehnen

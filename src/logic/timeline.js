@@ -23,13 +23,26 @@ const STRETCHES = [
   ['legs_on_chair', 'Ruhig atmen', 90],
 ];
 
+/** Der Wechsel zeigt schon die nächste Übung. */
+const withSwitch = (holds, seconds) =>
+  holds.flatMap((h, i) => (i ? [{ ...h, label: `Gleich: ${h.label}`, seconds, tone: 'switch' }, h] : [h]));
+
 export function stretchTimeline() {
   const holds = STRETCHES.flatMap(([exerciseId, label, seconds, perSide]) =>
     perSide
       ? Array.from({ length: perSide * 2 }, (_, i) => seg(`${label} ${SIDES[i % 2]}`, seconds, 'work', { exerciseId, side: SIDES[i % 2] }))
       : [seg(label, seconds, 'work', { exerciseId })]);
-  // Der Wechsel zeigt schon die nächste Übung.
-  return holds.flatMap((h, i) => (i ? [{ ...h, label: `Gleich: ${h.label}`, seconds: 5, tone: 'switch' }, h] : [h]));
+  return withSwitch(holds, 5);
+}
+
+const CORE = [['curl_up', 'Curl-up'], ['side_plank', 'Seitstütz'], ['bird_dog', 'Bird Dog']];
+const CORE_REPS = { 1: [6, 4, 2], 2: [8, 6, 4] };
+
+/** Kurze Halteübungen in drei fallenden Durchgängen, die Seite wechselt jedes Mal. */
+export function coreTimeline(level) {
+  const reps = CORE_REPS[level] ?? CORE_REPS[1];
+  return withSwitch(CORE.flatMap(([exerciseId, label]) => reps.flatMap((n) =>
+    Array.from({ length: n }, (_, i) => seg(`${label} ${SIDES[i % 2]}`, 10, 'work', { exerciseId, side: SIDES[i % 2] })))), 3);
 }
 
 export const totalMs = (segments) => segments.reduce((a, s) => a + s.seconds * 1000, 0);
