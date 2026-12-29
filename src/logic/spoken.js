@@ -18,8 +18,10 @@ export function applyEntries(entries, { date, now, sessions, sets, catalog, gate
 
   const today = sessions.filter((s) => s.date === date && isStrength(s.kind) && s.status !== 'skipped');
   const existing = targetSessionId ? sessions.find((s) => s.id === targetSessionId) : today.find((s) => s.status === 'planned') ?? today[0];
+  // Eine frühere freie Einheit kann inzwischen auf einem anderen Tag liegen.
+  const freeId = `${date}-strength_free`;
   const session = existing ?? {
-    id: `${date}-strength_free`, date, kind: 'strength_free', label: LABELS.strength_free, place: 'gym', status: 'done', items: [], finishedAt: now.toISOString(),
+    id: sessions.some((s) => s.id === freeId) ? newId(freeId) : freeId, date, kind: 'strength_free', label: LABELS.strength_free, place: 'gym', status: 'done', items: [], finishedAt: now.toISOString(),
   };
   const list = sessionExercises(session, gates, catalog);
   // Ein Nachtrag darf nicht als jüngste Einheit gelten, sonst stimmt die Steigerung nicht.

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Calendar from './screens/Calendar.jsx';
 import Day from './screens/Day.jsx';
 import Settings from './screens/Settings.jsx';
@@ -27,6 +27,14 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
   const today = dayInBerlin(now());
   const [, route, arg] = decodeURIComponent(hash).split('/');
   const day = isDay(arg ?? '') ? arg : today;
+  // Wer „Heute“ geöffnet hat, will nach Mitternacht den neuen Tag. Bewusst geöffnete Tage bleiben.
+  const opened = useRef({});
+  if (opened.current.hash !== hash) opened.current = { hash, today };
+  const outdated = route === 'tag' && day !== today && opened.current.today === day;
+  useEffect(() => {
+    const typing = document.querySelector('main textarea, main input:not([type=checkbox])');
+    if (outdated && !typing) go(`#/tag/${today}`);
+  }, [outdated, today, go]);
   const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
   if (session) {
     const Screen = isStrength(session.kind) ? Strength : Timed;
@@ -35,6 +43,7 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
   return (
     <>
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
+      {outdated && <p role="note" className="outdated">Diese Seite ist nicht mehr heute. <a href={`#/tag/${today}`}>Zu heute</a></p>}
       {route === 'kalender' ? <Calendar store={store} today={today} start={day} go={go} />
         : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} year={Number(today.slice(0, 4))} />
           : route === 'tag' ? <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />

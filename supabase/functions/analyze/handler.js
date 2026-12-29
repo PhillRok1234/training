@@ -23,6 +23,8 @@ export const createHandler = ({ takeCall, askClaude }) => async (body) => {
     const message = await askClaude(buildRequest(body));
     if (message.stop_reason !== 'end_turn') return fail(502, 'ai');
     const result = JSON.parse(message.content.find((c) => c.type === 'text').text);
+    // Übung genannt, aber keine Sätze: ein leerer Satz, den das Formular nachfragt.
+    if (body.mode === 'log') result?.entries?.forEach?.((e) => { if (e?.type === 'strength' && e.sets?.length === 0) e.sets = [{ weightKg: null, reps: null, seconds: null }]; });
     if (!isValid[body.mode](result)) return fail(502, 'ai');
 
     if (body.answer) result.question = null;

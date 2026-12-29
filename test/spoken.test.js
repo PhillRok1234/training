@@ -58,3 +58,10 @@ test('Sauna und Sport sind Aktivitäten, keine Einheit', () => {
     { date: '2027-01-05', kind: 'sport', name: 'Tennis', minutes: 60, intensity: 'medium', hardMinutes: 15, deleted: false }]);
   expect(r.activities[0].id).not.toBe(r.activities[1].id);
 });
+test('verschobene freie Einheit wird nicht überschrieben', () => {
+  const moved = { id: '2027-01-06-strength_free', date: '2027-01-08', kind: 'strength_free', status: 'planned', items: [] };
+  const r = apply([curl], { date: '2027-01-06', now: new Date('2027-01-06T19:00:00Z'), sessions: [...sessions, moved] });
+  expect(r.sessions[0]).toMatchObject({ date: '2027-01-06', kind: 'strength_free' });
+  expect(r.sessions[0].id).not.toBe(moved.id);
+  expect(r.sets.every((s) => s.sessionId === r.sessions[0].id)).toBe(true);
+});

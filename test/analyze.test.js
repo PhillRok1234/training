@@ -61,8 +61,14 @@ test('Einsprechen: Sauna und Sport', async () => {
   const sport = { type: 'sport', name: 'Tennis', minutes: null, intensity: null, hardMinutes: null };
   expect((await logged(sauna, sport)).body.entries).toEqual([sauna, sport]);
 });
-test.each([[{ ...press, sets: [{ weightKg: 900, reps: 10, seconds: null }] }], [{ ...press, sets: [] }], [{ type: 'sauna', rounds: 99, minutes: 12, tempC: 85 }], [{ type: 'yoga' }]])(
+test.each([[{ ...press, sets: [{ weightKg: 900, reps: 10, seconds: null }] }], [{ type: 'sauna', rounds: 99, minutes: 12, tempC: 85 }], [{ type: 'yoga' }]])(
   'Einsprechen: Unsinn ergibt 502 (%#)', async (entry) => expect((await logged(entry)).status).toBe(502));
+test('Einsprechen: Übung ohne Sätze wird zur Nachfrage im Formular', async () => {
+  const r = await logged(press, { ...press, exerciseId: null, name: 'Rudern', sets: [] });
+  expect(r.status).toBe(200);
+  expect(r.body.entries[0].sets).toEqual(press.sets);
+  expect(r.body.entries[1].sets).toEqual([{ weightKg: null, reps: null, seconds: null }]);
+});
 
 test('Anfrage an Claude: Modell, Aufwand, festes Format, Bild vor Text', () => {
   const r = buildRequest({ mode: 'meal', text: 'mit Honig', image: { mediaType: 'image/jpeg', data: 'AAAA' } });

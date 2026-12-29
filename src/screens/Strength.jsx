@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Capture from '../components/Capture.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Pictures, targetText } from '../components/ExerciseCard.jsx';
+import Logged, { countSets, setsSaved } from '../components/Logged.jsx';
 import LogReview, { exerciseList } from '../components/LogReview.jsx';
 import { alternativeFor, choices, keyOf, sessionExercises, toItems } from '../logic/exercises.js';
 import { targetFor } from '../logic/history.js';
@@ -121,6 +122,7 @@ const LoggedSets = ({ sets, onEdit }) => (
 
 export default function Strength({ store, session, now, beeper, go, ai }) {
   const [speaking, setSpeaking] = useState(null); // true: Aufnahme, Liste: Vorschlag
+  const [spoken, setSpoken] = useState(0); // eben eingesprochene Sätze, für die Bestätigung
   const [picking, setPicking] = useState(null); // 'swap' | 'add'
   const [editing, setEditing] = useState(null);
   useEffect(() => () => beeper.stop(), []);
@@ -133,6 +135,10 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   const setRun = (change) => store.setRun(session.id, { ...store.run(session.id), ...change });
   const time = () => now().getTime();
   const setsOf = (e) => allSets.filter((s) => s.sessionId === session.id && (s.exerciseId ?? s.exerciseName) === keyOf(e)).sort((a, b) => a.setNo - b.setNo);
+
+  // Zum Beispiel eine gesperrte Übung: gemacht, aber nicht Teil der Einheit.
+  const keys = new Set(list.map(keyOf));
+  const others = allSets.filter((s) => s.sessionId === session.id && !keys.has(s.exerciseId ?? s.exerciseName));
 
   const steps = list.map((e, i) => {
     const target = e.free ? { weightKg: null, reps: null, seconds: null, reason: 'free' } : targetFor(e, allSets, session.id);
@@ -157,6 +163,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   });
   const saveSet = (values) => {
     beeper.start();
+    setSpoken(0);
     const { exercise, step } = current;
     log(exercise, step, values);
     const last = step.kind === 'work' && step.setNo >= exercise.sets && index === steps.findLastIndex((s) => s.step.type !== 'done');
@@ -212,7 +219,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
         <section>
           {speaking === true
             ? <Capture mode="log" label="Was hast du gemacht?" ai={ai} extra={{ exercises: exerciseList(catalog) }} onResult={(r) => setSpeaking(r.entries)} onClose={close} />
-            : <LogReview entries={speaking} store={store} date={session.date} now={now} targetSessionId={session.id} onSaved={() => { setRun({ rest: null }); close(); }} onClose={close} />}
+            : <LogReview entries={speaking} store={store} date={session.date} now={now} targetSessionId={session.id} onSaved={(saved) => { setRun({ rest: null }); setSpoken(countSets(saved)); close(); }} onClose={close} />}
         </section>
       );
     }
@@ -299,7 +306,9 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   return (
     <main>
       <header className="bar"><button aria-label="Zurück" onClick={() => go(back)}>‹</button><h1>{session.label}</h1><span /></header>
+      {spoken > 0 && !speaking && <p role="status">{setsSaved(spoken)}</p>}
       {body()}
+      {others.length > 0 && <section><h2>Außerdem gemacht</h2><Logged sets={others} /></section>}
     </main>
   );
 }

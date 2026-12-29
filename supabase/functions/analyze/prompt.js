@@ -14,7 +14,7 @@ ${COMMON}
   log: `Du überträgst gesprochene Trainingsnotizen in Einträge.
 ${COMMON}
 - Ergänze nichts, was nicht gesagt wurde. Nicht genannte Zahlen und Angaben sind null.
-- Kraftübung: type "strength". Ordne sie nur dann einer "id" aus der mitgegebenen Übungsliste zu, wenn eindeutig dieselbe Übung gemeint ist. Sonst exerciseId null und der gesprochene Name. Jeder Satz ist ein eigener Eintrag in "sets", "dreimal zehn mit 40" sind also drei Sätze.
+- Kraftübung: type "strength". Ordne sie nur dann einer "id" aus der mitgegebenen Übungsliste zu, wenn eindeutig dieselbe Übung gemeint ist. Sonst exerciseId null und der gesprochene Name. Jeder Satz ist ein eigener Eintrag in "sets", "dreimal zehn mit 40" sind also drei Sätze. Wurden zu einer Übung keine Sätze genannt, gib einen Satz an, in dem alles null ist.
 - Bei Übungen mit perHand true zählt das Gewicht je Hantel. Wurde ein Gewicht genannt, aber nicht ob je Hantel oder zusammen, frage nach.
 - Sport wie Tennis, Laufen oder Radfahren: type "sport". intensity ist easy, medium oder hard. hardMinutes sind Minuten, in denen es richtig anstrengend war.
 - Sauna: type "sauna". minutes sind die Minuten je Gang.

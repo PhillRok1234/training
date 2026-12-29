@@ -109,3 +109,21 @@ test('freie Einheit steht erledigt am Tag', async () => {
   await click('Speichern');
   expect(screen.getByRole('heading', { name: 'Krafttraining frei' })).toBeTruthy();
 });
+test('am geplanten Krafttag: Bestätigung und Sätze sofort sichtbar', async () => {
+  await speak([curl]);
+  await click('Speichern');
+  expect(screen.getByRole('status').textContent).toBe('3 Sätze gespeichert.');
+  expect(screen.getByText('40 kg × 10 · 40 kg × 10 · 40 kg × 10')).toBeTruthy();
+  expect(btn('Einheit einsprechen')).toBeTruthy();
+});
+test('ein Satz heißt Satz, Sauna behält den Trinkhinweis', async () => {
+  await speak([{ ...curl, sets: sets(1) }, sauna]);
+  await click('Speichern');
+  expect(screen.getAllByRole('status').map((e) => e.textContent)).toEqual(['1 Satz gespeichert.', 'Trink jetzt mindestens einen halben Liter Wasser.']);
+});
+test('gesperrte Übung bleibt in der laufenden Einheit sichtbar', async () => {
+  await speak([{ ...curl, exerciseId: 'leg_press', name: 'Beinpresse' }], { hash: '#/einheit/2027-01-07-strength_b', button: 'Sätze einsprechen' });
+  await click('Speichern');
+  expect(screen.getByRole('status').textContent).toBe('3 Sätze gespeichert.');
+  expect(screen.getByText('40 kg × 10 · 40 kg × 10 · 40 kg × 10')).toBeTruthy();
+});

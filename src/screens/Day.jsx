@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import Activities from '../components/Activities.jsx';
 import ExerciseCard from '../components/ExerciseCard.jsx';
+import Logged from '../components/Logged.jsx';
 import Meals from '../components/Meals.jsx';
 import Supplements from '../components/Supplements.jsx';
 import { dayMonth, isDay, longDay } from '../logic/dates.js';
 import { sessionExercises } from '../logic/exercises.js';
 import { targetFor } from '../logic/history.js';
-import { formatNumber } from '../logic/numbers.js';
 import { missingProtein } from '../logic/nutrition.js';
 import { addDays, isStrength, LABELS, moveSession } from '../logic/schedule.js';
 
@@ -48,19 +48,6 @@ function Move({ session, store, close }) {
   );
 }
 
-function Logged({ sets }) {
-  const names = [...new Set(sets.map((s) => s.exerciseName))];
-  return names.map((name) => {
-    const list = sets.filter((s) => s.exerciseName === name && s.kind !== 'warmup' && (s.reps ?? s.seconds) != null);
-    if (!list.length) return null;
-    return (
-      <p key={name} className="logged">{name}
-        <small>{list.map((s) => `${s.weightKg ? `${formatNumber(s.weightKg)} kg × ` : ''}${s.reps ?? `${s.seconds} Sek.`}`).join(' · ')}</small>
-      </p>
-    );
-  });
-}
-
 function Session({ session, store, gates, now }) {
   const [moving, setMoving] = useState(false);
   const strength = isStrength(session.kind);
@@ -87,7 +74,7 @@ function Session({ session, store, gates, now }) {
           ))}
         </>
       )}
-      {done && <Logged sets={mine} />}
+      <Logged sets={mine} />
       {moving ? <Move session={session} store={store} close={() => setMoving(false)} /> : (
         <div className="row">
           {!done && <button onClick={() => setMoving(true)}>Verschieben</button>}

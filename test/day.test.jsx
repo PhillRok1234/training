@@ -137,3 +137,32 @@ test('Einstellungen: unmögliches Geburtsjahr wird nicht gespeichert', async () 
   expect(screen.getByRole('alert')).toBeTruthy();
   expect(store.get('settings')[0].birthYear ?? null).toBeNull();
 });
+describe('Nacht im Hintergrund', () => {
+  const wake = () => act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  const night = (hash) => {
+    let time = '2027-01-05T21:00:00+01:00';
+    const r = open(hash, { now: () => new Date(time) });
+    return { ...r, morning: () => { time = '2027-01-06T08:00:00+01:00'; return wake(); } };
+  };
+  test('Heute springt auf den neuen Tag', async () => {
+    const { morning } = night('#/tag/2027-01-05');
+    await morning();
+    expect(window.location.hash).toBe('#/tag/2027-01-06');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/6\. Januar/);
+  });
+  test('bewusst geöffneter Tag bleibt', async () => {
+    const { morning } = night('#/tag/2027-01-04');
+    await morning();
+    expect(window.location.hash).toBe('#/tag/2027-01-04');
+    expect(screen.queryByText(/nicht mehr heute/)).toBeNull();
+  });
+  test('offener Eintrag bleibt stehen, mit Hinweis', async () => {
+    const { morning } = night('#/tag/2027-01-05');
+    await userEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
+    await userEvent.type(screen.getByLabelText('Name der Mahlzeit'), 'Suppe');
+    await morning();
+    expect(screen.getByLabelText('Name der Mahlzeit').value).toBe('Suppe');
+    expect(screen.getByText(/nicht mehr heute/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Zu heute' }).getAttribute('href')).toBe('#/tag/2027-01-06');
+  });
+});
