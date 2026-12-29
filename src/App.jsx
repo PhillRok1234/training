@@ -1,0 +1,41 @@
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import Calendar from './screens/Calendar.jsx';
+import Day from './screens/Day.jsx';
+import Settings from './screens/Settings.jsx';
+import Strength from './screens/Strength.jsx';
+import Timed from './screens/Timed.jsx';
+import { dayInBerlin, isDay } from './logic/dates.js';
+import { isStrength } from './logic/schedule.js';
+
+export default function App({ store, now, beeper, onLogout, update }) {
+  useSyncExternalStore(store.subscribe, store.version);
+  const [hash, setHash] = useState(window.location.hash);
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const read = () => setHash(window.location.hash);
+    // Nach einer Nacht im Hintergrund muss „heute“ neu berechnet werden.
+    const seen = () => refresh((n) => n + 1);
+    window.addEventListener('hashchange', read);
+    document.addEventListener('visibilitychange', seen);
+    return () => { window.removeEventListener('hashchange', read); document.removeEventListener('visibilitychange', seen); };
+  }, []);
+  useEffect(() => { window.scrollTo?.(0, 0); }, [hash]);
+  const go = useCallback((to) => { window.location.hash = to; setHash(to); }, []);
+
+  const today = dayInBerlin(now());
+  const [, route, arg] = decodeURIComponent(hash).split('/');
+  const day = isDay(arg ?? '') ? arg : today;
+  if (route === 'kalender') return <Calendar store={store} today={today} start={day} go={go} />;
+  if (route === 'einstellungen') return <Settings store={store} go={go} onLogout={onLogout} />;
+  const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
+  if (session) {
+    const Screen = isStrength(session.kind) ? Strength : Timed;
+    return <Screen key={arg} store={store} session={session} now={now} beeper={beeper} go={go} />;
+  }
+  return (
+    <>
+      {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
+      <Day key={day} store={store} date={day} today={today} now={now} go={go} />
+    </>
+  );
+}

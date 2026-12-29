@@ -1,0 +1,291 @@
+import React, { useEffect, useState } from 'react';
+import Countdown from '../components/Countdown.jsx';
+import { Pictures, targetText } from '../components/ExerciseCard.jsx';
+import { alternativeFor, choices, keyOf, sessionExercises, toItems } from '../logic/exercises.js';
+import { targetFor } from '../logic/history.js';
+import { formatNumber, parseNumber } from '../logic/numbers.js';
+import { floorTo } from '../logic/progression.js';
+
+const CARDIO = [{ label: 'Crosstrainer, locker', seconds: 300, tone: 'easy' }];
+const WARMUP = [{ share: 0.5, reps: 8 }, { share: 0.75, reps: 5 }];
+const WARMUP_REST = 60;
+const WHY = {
+  same: 'Schaffst du alle 3 Sätze mit 12, gibt es nächstes Mal mehr Gewicht.',
+  tested: 'Dein Startgewicht aus dem Test.',
+  up: 'Letztes Mal geschafft, deshalb etwas mehr.',
+  down: 'Zweimal zu schwer, deshalb 10 % weniger.',
+  pain: 'Letztes Mal hat der Rücken gezogen, deshalb keine Steigerung.',
+};
+const isMeasured = (s) => (s.reps ?? s.seconds) != null;
+const holdSegments = (exercise, seconds) => {
+  const ready = (label) => ({ label, seconds: 5, tone: 'switch' });
+  return exercise.perSide
+    ? [ready('Gleich: links'), { label: 'Links', seconds, tone: 'work' }, ready('Gleich: rechts'), { label: 'Rechts', seconds, tone: 'work' }]
+    : [ready('Gleich geht es los'), { label: 'Halten', seconds, tone: 'work' }];
+};
+
+/** Was steht bei dieser Übung als Nächstes an? */
+function stepFor(exercise, index, mine, target) {
+  const of = (kind) => mine.filter((s) => s.kind === kind);
+  const work = of('work').filter(isMeasured);
+  if (exercise.ended) return { type: 'done' };
+  if (mine.some((s) => s.backPain)) return { type: 'pain' };
+  if (work.length >= exercise.sets) return { type: 'done' };
+  const tested = of('test').length > 0;
+  const weighted = exercise.kind === 'weight' && !exercise.free;
+  if (weighted && target.weightKg === null && !work.length) return { type: 'test', kind: 'test', setNo: 1, reps: null, weightKg: null };
+  const warm = of('warmup').length;
+  if (weighted && index < 2 && !tested && !work.length && warm < WARMUP.length) {
+    const { share, reps } = WARMUP[warm];
+    return { type: 'warmup', kind: 'warmup', setNo: warm + 1, reps, weightKg: floorTo(target.weightKg * share, exercise.stepKg) };
+  }
+  return {
+    type: 'work', kind: 'work', setNo: work.length + 1,
+    reps: exercise.free ? null : target.reps, seconds: target.seconds,
+    weightKg: work.length ? work.at(-1).weightKg : target.weightKg,
+  };
+}
+
+function SetForm({ exercise, step, onSave, onHold, button }) {
+  const time = exercise.kind === 'time';
+  const hasWeight = exercise.kind === 'weight';
+  const [weight, setWeight] = useState(formatNumber(step.weightKg));
+  const [amount, setAmount] = useState(formatNumber(time ? step.seconds : step.reps));
+  const [alert, setAlert] = useState('');
+  const badAmount = () => setAlert(`Bitte ganze ${time ? 'Sekunden' : 'Wiederholungen'} eintragen.`);
+  const isCount = (n) => Number.isInteger(n) && n > 0;
+  const hold = () => { const n = parseNumber(amount); if (isCount(n)) onHold(n); else badAmount(); };
+  const save = (reserve = null) => {
+    const w = hasWeight ? parseNumber(weight) : null;
+    const n = parseNumber(amount);
+    if (Number.isNaN(w) || (hasWeight && !exercise.free && !w)) { setAlert('Bitte ein Gewicht eintragen.'); return; }
+    if (!isCount(n)) { badAmount(); return; }
+    onSave({ weightKg: w, reps: time ? null : n, seconds: time ? n : null, reserve });
+  };
+  const w = parseNumber(weight);
+  return (
+    <>
+      <div className="fields">
+        {hasWeight && <label>{exercise.perHand ? 'Gewicht je Hantel in kg' : 'Gewicht in kg'}<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} onFocus={(e) => e.target.select()} /></label>}
+        <label>{time ? 'Sekunden' : 'Wiederholungen'}<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} /></label>
+      </div>
+      {alert && <p role="alert">{alert}</p>}
+      {time && onHold && <button className="wide" onClick={hold}>Uhr starten</button>}
+      {step.type === 'test' ? (
+        <>
+          {w > 0 && <p>Vorher aufwärmen: {WARMUP.map(({ share, reps }) => `${formatNumber(floorTo(w * share, exercise.stepKg))} kg × ${reps}`).join(', dann ')}.</p>}
+          <p className="phase">Wie viele hättest du noch geschafft?</p>
+          <div className="row">
+            {[0, 1, 2, 3, 4].map((n) => <button key={n} aria-label={n === 4 ? '4 oder mehr' : String(n)} onClick={() => save(n)}>{n === 4 ? '4+' : n}</button>)}
+          </div>
+        </>
+      ) : <button className="go" onClick={() => save(step.reserve ?? null)}>{button}</button>}
+    </>
+  );
+}
+
+function Picker({ list, options, catalog, title, onPick, onClose }) {
+  const [name, setName] = useState('');
+  const free = name.trim();
+  const same = (e) => e.name.toLowerCase() === free.toLowerCase();
+  const taken = list.some(same);
+  const known = options.find(same);
+  // Sonst ließe sich die Rückensperre durch Eintippen umgehen.
+  const blocked = !taken && !known && catalog.some(same);
+  return (
+    <section>
+      <h2>{title}</h2>
+      {options.map((e) => <button key={e.id} className="wide" onClick={() => onPick(e)}>{e.name}</button>)}
+      <label className="field">Eigene Übung<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      {free && taken && <p role="alert">Steht schon in dieser Einheit.</p>}
+      {blocked && <p role="alert">Diese Übung ist gesperrt oder hier nicht möglich.</p>}
+      <div className="row">
+        <button disabled={!free || taken || blocked} onClick={() => onPick(known ?? { id: null, name: free })}>Übernehmen</button>
+        <button className="plain" onClick={onClose}>Abbrechen</button>
+      </div>
+    </section>
+  );
+}
+
+const LoggedSets = ({ sets, onEdit }) => (
+  <div className="row">
+    {sets.filter((s) => s.kind === 'work' && isMeasured(s)).map((s) => (
+      <button key={s.id} aria-label={`Satz ${s.setNo} ändern: ${s.reps ?? s.seconds}`} onClick={() => onEdit(s)}>
+        {s.weightKg ? `${formatNumber(s.weightKg)} × ` : ''}{s.reps ?? `${s.seconds} Sek.`}
+      </button>
+    ))}
+  </div>
+);
+
+export default function Strength({ store, session, now, beeper, go }) {
+  const [picking, setPicking] = useState(null); // 'swap' | 'add'
+  const [editing, setEditing] = useState(null);
+  useEffect(() => () => beeper.stop(), []);
+
+  const catalog = store.get('exercises');
+  const gates = { backOk: !!store.get('settings')[0]?.backOk };
+  const list = sessionExercises(session, gates, catalog);
+  const allSets = store.get('sets');
+  const run = store.run(session.id);
+  const setRun = (change) => store.setRun(session.id, { ...store.run(session.id), ...change });
+  const time = () => now().getTime();
+  const setsOf = (e) => allSets.filter((s) => s.sessionId === session.id && (s.exerciseId ?? s.exerciseName) === keyOf(e)).sort((a, b) => a.setNo - b.setNo);
+
+  const steps = list.map((e, i) => {
+    const target = e.free ? { weightKg: null, reps: null, seconds: null, reason: 'free' } : targetFor(e, allSets, session.id);
+    return { exercise: e, mine: setsOf(e), target, step: stepFor(e, i, setsOf(e), target) };
+  });
+  const index = steps.findIndex((s) => s.step.type !== 'done');
+  const current = steps[index];
+
+  const setItems = (items) => store.put('sessions', { ...session, items: toItems(items) });
+  const change = (i, part) => setItems(list.map((e, k) => (k === i ? { ...e, ...part } : e)));
+  const replaceBy = (e) => {
+    const fresh = { ...e, sets: 3 };
+    // Schon gemachte Sätze bleiben stehen, die neue Übung kommt dahinter.
+    setItems(list.flatMap((x, k) => (k !== index ? [x] : current.mine.length ? [{ ...x, ended: true }, fresh] : [fresh])));
+    setRun({ rest: null });
+    setPicking(null);
+  };
+  const log = (exercise, step, values) => store.put('sets', {
+    id: `${session.id}-${keyOf(exercise)}-${step.kind}-${step.setNo}`, sessionId: session.id,
+    exerciseId: exercise.id, exerciseName: exercise.name, setNo: step.setNo, kind: step.kind,
+    backPain: false, doneAt: now().toISOString(), ...values,
+  });
+  const saveSet = (values) => {
+    beeper.start();
+    const { exercise, step } = current;
+    log(exercise, step, values);
+    const last = step.kind === 'work' && step.setNo >= exercise.sets && index === steps.findLastIndex((s) => s.step.type !== 'done');
+    setRun({ rest: last ? null : { from: time(), seconds: step.kind === 'warmup' ? WARMUP_REST : exercise.restS, of: keyOf(exercise) } });
+  };
+  // Oft merkt man es erst in der Pause, deshalb gehört die Meldung zur genannten Übung, nicht zur nächsten.
+  const pain = (key) => {
+    const { exercise, target, mine } = steps.find((s) => keyOf(s.exercise) === key);
+    const used = mine.filter((s) => s.kind === 'work').at(-1)?.weightKg ?? target.weightKg;
+    store.put('sets', {
+      id: `${session.id}-${keyOf(exercise)}-pain`, sessionId: session.id, exerciseId: exercise.id, exerciseName: exercise.name,
+      setNo: mine.length + 1, kind: 'work', weightKg: used, reps: null, seconds: null, reserve: null, backPain: true, doneAt: now().toISOString(),
+    });
+    setRun({ rest: null, hold: null });
+    setEditing(null);
+  };
+  const painButton = (key) => <button className="wide pain" onClick={() => pain(key)}>Zieht im Rücken</button>;
+  const back = `#/tag/${session.date}`;
+  const finish = () => {
+    store.put('sessions', { ...session, status: 'done', finishedAt: now().toISOString() });
+    store.setRun(session.id, null);
+    go(back);
+  };
+
+  const body = () => {
+    if (!run.startedAt) {
+      return (
+        <section>
+          {steps.map(({ exercise, target }) => <p key={keyOf(exercise)}>{exercise.name}<small>{targetText(exercise, target, exercise.sets)}</small></p>)}
+          <button className="go" onClick={() => {
+            beeper.start();
+            const t = time();
+            setRun({ startedAt: t, cardio: steps.some((s) => s.mine.length) ? null : t });
+          }}>Los</button>
+        </section>
+      );
+    }
+    if (editing) {
+      const exercise = list.find((e) => keyOf(e) === (editing.exerciseId ?? editing.exerciseName));
+      return (
+        <section>
+          <h2>{editing.exerciseName}, Satz {editing.setNo}</h2>
+          <SetForm key={editing.id} exercise={exercise} step={{ ...editing, type: 'edit' }} button="Änderung speichern"
+            onSave={(values) => { store.put('sets', { ...editing, ...values }); setEditing(null); }} />
+          {painButton(keyOf(exercise))}
+          <button className="plain wide" onClick={() => setEditing(null)}>Abbrechen</button>
+        </section>
+      );
+    }
+    if (picking) {
+      return (
+        <Picker list={list} options={choices(list, session.place, gates, catalog)} catalog={catalog} onClose={() => setPicking(null)}
+          title={picking === 'swap' ? 'Stattdessen' : 'Zusätzlich'}
+          onPick={picking === 'swap' ? replaceBy : (e) => { setItems([...list, { ...e, sets: 3 }]); setPicking(null); }} />
+      );
+    }
+    if (run.cardio) {
+      return <Countdown key="cardio" segments={CARDIO} startedAt={run.cardio} now={now} beeper={beeper} skip="Crosstrainer überspringen" onDone={() => setRun({ cardio: null })} />;
+    }
+    if (!current) {
+      return (
+        <section>
+          <p className="phase">Alle Übungen geschafft</p>
+          {steps.map(({ exercise, mine }) => <div key={keyOf(exercise)}><p>{exercise.name}</p><LoggedSets sets={mine} onEdit={setEditing} /></div>)}
+          <button className="wide" onClick={() => setPicking('add')}>Übung ergänzen</button>
+          <p />
+          <button className="go" onClick={finish}>Einheit beenden</button>
+        </section>
+      );
+    }
+
+    const { exercise, step, target, mine } = current;
+    if (step.type === 'pain') {
+      const alt = alternativeFor(exercise, list, session.place, gates, catalog);
+      return (
+        <section>
+          <h2>{exercise.name} ist für heute beendet</h2>
+          <p>Zieht es ins Bein oder wird etwas taub, hör ganz auf und lass es ärztlich abklären.</p>
+          {alt && <button className="go" onClick={() => replaceBy(alt)}>{alt.name} machen</button>}
+          <button className="wide" onClick={() => change(index, { ended: true })}>Ohne Ersatz weiter</button>
+        </section>
+      );
+    }
+    const title = { test: 'Startwert ermitteln', warmup: `Aufwärmsatz ${step.setNo} von ${WARMUP.length}`, work: `Satz ${step.setNo} von ${exercise.sets}` }[step.type];
+    if (run.rest) {
+      return (
+        <Countdown key={`rest${run.rest.from}`} segments={[{ label: 'Pause', seconds: run.rest.seconds, tone: 'easy' }]} startedAt={run.rest.from}
+          now={now} beeper={beeper} skip="Pause beenden" onDone={() => setRun({ rest: null })}>
+          <p>Danach: {exercise.name}, {title}</p>
+          {run.rest.of && painButton(run.rest.of)}
+        </Countdown>
+      );
+    }
+    if (run.hold) {
+      return (
+        <Countdown key={`hold${run.hold.from}`} segments={holdSegments(exercise, run.hold.seconds)} startedAt={run.hold.from}
+          now={now} beeper={beeper} skip="Uhr beenden" onDone={() => setRun({ hold: null })}>
+          {painButton(keyOf(exercise))}
+        </Countdown>
+      );
+    }
+    const harder = target.reason === 'harder' && !mine.length && choices(list, session.place, gates, catalog).find((e) => e.id === exercise.harderId);
+    return (
+      <section>
+        <p>Übung {index + 1} von {steps.length}</p>
+        <h2>{exercise.name}</h2>
+        <p className="phase">{title}</p>
+        {step.type === 'test' && <p>Nimm ein Gewicht, das du 5 bis 10 Mal sauber schaffst, mit etwa 2 in Reserve. Kein Maximalversuch.</p>}
+        {step.type === 'work' && WHY[target.reason] && <p>{WHY[target.reason]}</p>}
+        {exercise.perSide && step.type !== 'test' && <p>Angabe je Seite. Ein Satz sind beide Seiten.</p>}
+        {harder && <button className="wide" onClick={() => replaceBy(harder)}>Schwerer: {harder.name}</button>}
+        <SetForm key={`${keyOf(exercise)}${step.kind}${step.setNo}`} exercise={exercise} button="Satz fertig" onSave={saveSet}
+          step={run.held?.of === keyOf(exercise) ? { ...step, seconds: run.held.seconds } : step}
+          onHold={(seconds) => { beeper.start(); setRun({ hold: { from: time(), seconds }, held: { of: keyOf(exercise), seconds } }); }} />
+        <LoggedSets sets={mine} onEdit={setEditing} />
+        {painButton(keyOf(exercise))}
+        <Pictures exercise={exercise} />
+        {exercise.cue && <p>{exercise.cue}</p>}
+        {exercise.backNote && <p className="back">Rücken: {exercise.backNote}</p>}
+        <div className="row">
+          <button onClick={() => setPicking('swap')}>Andere Übung</button>
+          <button onClick={() => change(index, { sets: exercise.sets + 1 })}>Ein Satz mehr</button>
+          <button onClick={() => change(index, { ended: true })}>Übung auslassen</button>
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <main>
+      <header className="bar"><button aria-label="Zurück" onClick={() => go(back)}>‹</button><h1>{session.label}</h1><span /></header>
+      {body()}
+    </main>
+  );
+}

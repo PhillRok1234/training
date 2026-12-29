@@ -1,0 +1,37 @@
+import { buildPlan, moveSession } from '../src/logic/schedule.js';
+
+const plan = buildPlan();
+const on = (d) => plan.filter((s) => s.date === d).map((s) => s.kind);
+const gap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+test('Start', () => expect(on('2027-01-04')).toEqual(['intervals', 'stretch']));
+test('Woche 1 Freitag locker', () => expect(on('2027-01-08')).toEqual(['easy', 'stretch']));
+test('erste Intervalle nur 3 Runden', () => {
+  const iv = plan.filter((s) => s.kind === 'intervals');
+  expect(iv[0].rounds).toBe(3);
+  expect(iv.slice(1).every((s) => s.rounds === 4)).toBe(true);
+});
+test('zweite Woche mit verschobenen Tagen', () => {
+  expect(on('2027-01-13')).toEqual(['intervals', 'stretch']);
+  expect(on('2027-01-14')).toEqual([]);
+  expect(on('2027-01-15')).toEqual(['strength_b', 'stretch']);
+  expect(on('2027-01-16')).toEqual([]);
+  expect(on('2027-01-17')).toEqual(['strength_c', 'stretch']);
+});
+test('letzte Woche', () => {
+  expect(on('2027-01-28')).toEqual(['strength_b']);
+  expect(on('2027-01-29')).toEqual(['intervals', 'stretch']);
+  expect(on('2027-01-30')).toEqual([]);
+});
+test('nie zwei Krafttage hintereinander', () => {
+  const days = plan.filter((s) => s.kind.startsWith('strength')).map((s) => s.date).sort();
+  expect(days).toHaveLength(11);
+  for (let i = 1; i < days.length; i++) expect(gap(days[i - 1], days[i])).toBeGreaterThanOrEqual(2);
+});
+test('ids eindeutig', () => expect(new Set(plan.map((s) => s.id)).size).toBe(plan.length));
+test('Verschieben warnt und behält die id', () => {
+  const r = moveSession(plan, '2027-01-05-strength_a', '2027-01-06');
+  expect(r.warning).toBe('back_to_back');
+  expect(r.sessions.find((s) => s.id === '2027-01-05-strength_a').date).toBe('2027-01-06');
+});
+test('Verschieben ohne Konflikt', () => expect(moveSession(plan, '2027-01-04-intervals', '2027-01-06').warning).toBe(null));
