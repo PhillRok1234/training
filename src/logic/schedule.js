@@ -6,7 +6,7 @@ export const SLOTS = {
   strength_c: [{ gym: 'leg_press', home: 'split_squat_db' }, { gym: 'bench_press_db', home: 'pushup' }, { gym: 'row_chest_supported', home: 'row_one_arm' }, { gym: 'leg_curl', home: 'glute_bridge' }, { gym: 'lat_pulldown', home: 'shoulder_press_seated' }, both('dead_bug'), both('bird_dog')],
 };
 
-export const LABELS = { strength_a: 'Kraft A', strength_b: 'Kraft B', strength_c: 'Kraft C', intervals: 'Intervalle', easy: 'Lockeres Cardio', stretch: 'Dehnen', core: 'Rückenblock' };
+export const LABELS = { strength_a: 'Kraft A', strength_b: 'Kraft B', strength_c: 'Kraft C', intervals: 'Intervalle', easy: 'Lockeres Cardio', stretch: 'Dehnen', core: 'Rückenblock', strength_free: 'Krafttraining frei', sauna: 'Sauna' };
 export const isStrength = (kind) => kind.startsWith('strength');
 
 // Sonntag = 0

@@ -30,7 +30,7 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
   const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
   if (session) {
     const Screen = isStrength(session.kind) ? Strength : Timed;
-    return <Screen key={arg} store={store} session={session} now={now} beeper={beeper} go={go} />;
+    return <Screen key={arg} store={store} session={session} now={now} beeper={beeper} go={go} ai={ai} />;
   }
   return (
     <>

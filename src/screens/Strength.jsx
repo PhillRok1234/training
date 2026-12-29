@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import Capture from '../components/Capture.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Pictures, targetText } from '../components/ExerciseCard.jsx';
+import LogReview, { exerciseList } from '../components/LogReview.jsx';
 import { alternativeFor, choices, keyOf, sessionExercises, toItems } from '../logic/exercises.js';
 import { targetFor } from '../logic/history.js';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
@@ -117,7 +119,8 @@ const LoggedSets = ({ sets, onEdit }) => (
   </div>
 );
 
-export default function Strength({ store, session, now, beeper, go }) {
+export default function Strength({ store, session, now, beeper, go, ai }) {
+  const [speaking, setSpeaking] = useState(null); // true: Aufnahme, Liste: Vorschlag
   const [picking, setPicking] = useState(null); // 'swap' | 'add'
   const [editing, setEditing] = useState(null);
   useEffect(() => () => beeper.stop(), []);
@@ -203,6 +206,16 @@ export default function Strength({ store, session, now, beeper, go }) {
         </section>
       );
     }
+    if (speaking) {
+      const close = () => setSpeaking(null);
+      return (
+        <section>
+          {speaking === true
+            ? <Capture mode="log" label="Was hast du gemacht?" ai={ai} extra={{ exercises: exerciseList(catalog) }} onResult={(r) => setSpeaking(r.entries)} onClose={close} />
+            : <LogReview entries={speaking} store={store} date={session.date} now={now} targetSessionId={session.id} onSaved={() => { setRun({ rest: null }); close(); }} onClose={close} />}
+        </section>
+      );
+    }
     if (picking) {
       return (
         <Picker list={list} options={choices(list, session.place, gates, catalog)} catalog={catalog} onClose={() => setPicking(null)}
@@ -274,6 +287,7 @@ export default function Strength({ store, session, now, beeper, go }) {
         {exercise.cue && <p>{exercise.cue}</p>}
         {exercise.backNote && <p className="back">Rücken: {exercise.backNote}</p>}
         <div className="row">
+          <button onClick={() => setSpeaking(true)}>Sätze einsprechen</button>
           <button onClick={() => setPicking('swap')}>Andere Übung</button>
           <button onClick={() => change(index, { sets: exercise.sets + 1 })}>Ein Satz mehr</button>
           <button onClick={() => change(index, { ended: true })}>Übung auslassen</button>

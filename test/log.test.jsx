@@ -1,0 +1,111 @@
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { open, makeStore } from './helpers.jsx';
+
+afterEach(cleanup);
+const btn = (name) => screen.getByRole('button', { name });
+const click = (name) => userEvent.click(btn(name));
+const field = (name) => screen.getByLabelText(name);
+const sets = (n, one) => Array.from({ length: n }, () => ({ weightKg: 40, reps: 10, seconds: null, ...one }));
+const curl = { type: 'strength', exerciseId: 'leg_curl', name: 'Beinbeuger', sets: sets(3) };
+const sauna = { type: 'sauna', rounds: 3, minutes: 12, tempC: 85 };
+const speak = async (entries, { hash = '#/tag/2027-01-05', store, button = 'Einheit einsprechen' } = {}) => {
+  const analyze = vi.fn(async () => ({ entries, question: null }));
+  const r = open(hash, { store: store ?? makeStore(), ai: { analyze } });
+  if (button === 'Sätze einsprechen') { await click('Los'); await click('Crosstrainer überspringen'); }
+  await click(button);
+  await userEvent.type(field('Was hast du gemacht?'), 'egal');
+  await click('Auswerten');
+  return { ...r, analyze };
+};
+
+test('nichts gespeichert vor Speichern, danach drei Sätze', async () => {
+  const { store, analyze } = await speak([curl]);
+  expect(analyze.mock.calls[0][0]).toMatchObject({ mode: 'log', text: 'egal' });
+  expect(analyze.mock.calls[0][0].exercises).toContainEqual(expect.objectContaining({ id: 'leg_curl' }));
+  expect(store.get('sets')).toEqual([]);
+  await click('Speichern');
+  expect(store.get('sets')).toHaveLength(3);
+});
+test('Doppeltippen speichert einmal', async () => {
+  const { store } = await speak([sauna]);
+  const save = btn('Speichern');
+  await act(async () => { save.click(); save.click(); });
+  expect(store.get('activities')).toHaveLength(1);
+});
+test('Werte lassen sich ändern, Einträge abwählen', async () => {
+  const { store } = await speak([curl, sauna]);
+  fireEvent.change(field('Gewicht Satz 1'), { target: { value: '42,5' } });
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Sauna' }));
+  await click('Speichern');
+  expect(store.get('sets')[0].weightKg).toBe(42.5);
+  expect(store.get('activities')).toEqual([]);
+});
+test('fehlendes Gewicht wird verlangt', async () => {
+  const { store } = await speak([{ ...curl, sets: sets(1, { weightKg: null }) }]);
+  await click('Speichern');
+  expect(screen.getByRole('alert').textContent).toMatch(/Gewicht/);
+  expect(store.get('sets')).toEqual([]);
+});
+test('eigene Übung geht ohne Gewicht', async () => {
+  const { store } = await speak([{ ...curl, exerciseId: null, name: 'Burpees', sets: sets(1, { weightKg: null }) }]);
+  await click('Speichern');
+  expect(store.get('sets')[0]).toMatchObject({ exerciseName: 'Burpees', weightKg: null, reps: 10 });
+});
+test('gesperrte Übung: Hinweis, trotzdem gespeichert', async () => {
+  const { store } = await speak([{ ...curl, exerciseId: 'leg_press', name: 'Beinpresse' }]);
+  expect(screen.getByText('Diese Übung ist noch gesperrt.')).toBeTruthy();
+  await click('Speichern');
+  expect(store.get('sets')).toHaveLength(3);
+});
+test('Sauna: Eintrag, Trinkhinweis, löschen und zurückholen', async () => {
+  const { store } = await speak([sauna]);
+  await click('Speichern');
+  expect(screen.getByText('Trink jetzt mindestens einen halben Liter Wasser.')).toBeTruthy();
+  expect(screen.getByText('3 Gänge je 12 Min., 85 Grad')).toBeTruthy();
+  await click('Sauna löschen');
+  expect(store.get('activities')[0].deleted).toBe(true);
+  expect(screen.queryByText('3 Gänge je 12 Min., 85 Grad')).toBeNull();
+  await click('Rückgängig');
+  expect(store.get('activities')[0].deleted).toBe(false);
+});
+test('Aktivität ohne KI eintragen', async () => {
+  const { store } = open('#/tag/2027-01-06');
+  await click('Aktivität oder Sauna eintragen');
+  await userEvent.type(field('Sportart'), 'Tennis');
+  await userEvent.type(field('Minuten'), '60');
+  await click('mittel');
+  await userEvent.type(field('Davon richtig hart, in Minuten'), '15');
+  await click('Speichern');
+  expect(store.get('activities')[0]).toMatchObject({ date: '2027-01-06', kind: 'sport', name: 'Tennis', minutes: 60, intensity: 'medium', hardMinutes: 15 });
+});
+test('mehr harte Minuten als Minuten geht nicht', async () => {
+  const { store } = open('#/tag/2027-01-06');
+  await click('Aktivität oder Sauna eintragen');
+  await userEvent.type(field('Sportart'), 'Tennis');
+  await userEvent.type(field('Minuten'), '10');
+  await userEvent.type(field('Davon richtig hart, in Minuten'), '15');
+  await click('Speichern');
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(store.get('activities')).toEqual([]);
+});
+test('Sauna ohne KI eintragen', async () => {
+  const { store } = open('#/tag/2027-01-06');
+  await click('Aktivität oder Sauna eintragen');
+  await click('Sauna');
+  await userEvent.type(field('Gänge'), '2');
+  await userEvent.type(field('Minuten je Gang'), '15');
+  await click('Speichern');
+  expect(store.get('activities')[0]).toMatchObject({ kind: 'sauna', rounds: 2, minutes: 15, tempC: null });
+});
+test('in der Krafteinheit: Sätze zählen dort und die Einheit geht weiter', async () => {
+  const { store } = await speak([curl], { hash: '#/einheit/2027-01-07-strength_b', button: 'Sätze einsprechen' });
+  await click('Speichern');
+  expect(store.get('sets').map((s) => s.sessionId)).toEqual(Array(3).fill('2027-01-07-strength_b'));
+  expect(screen.getByText(/Übung 1 von 8/)).toBeTruthy();
+});
+test('freie Einheit steht erledigt am Tag', async () => {
+  await speak([curl], { hash: '#/tag/2027-01-06' });
+  await click('Speichern');
+  expect(screen.getByRole('heading', { name: 'Krafttraining frei' })).toBeTruthy();
+});

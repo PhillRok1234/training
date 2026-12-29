@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Activities from '../components/Activities.jsx';
 import ExerciseCard from '../components/ExerciseCard.jsx';
 import Meals from '../components/Meals.jsx';
 import Supplements from '../components/Supplements.jsx';
@@ -125,6 +126,7 @@ export default function Day({ store, date, today, now, go, ai }) {
       )}
       {list.map((s) => <Session key={s.id} session={s} store={store} gates={{ backOk: !!settings.backOk }} now={now} />)}
       {!list.some((s) => s.kind === 'stretch') && <button className="wide" onClick={addStretch}>Dehnen ergänzen</button>}
+      <Activities store={store} date={date} now={now} ai={ai} />
       <Meals store={store} date={date} settings={settings} now={now} ai={ai} />
       <Supplements store={store} date={date} creatineOk={!!settings.creatineOk}
         missing={date === today ? missingProtein(store.get('meals'), settings, date) : null} />
