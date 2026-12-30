@@ -10,18 +10,18 @@ const day = { id: '2027-01-05', date: '2027-01-05', recovery: 62, restingHr: 51,
 
 test('verbinden führt zu Whoop', async () => {
   const whoop = fake();
-  open('#/einstellungen', { whoop });
+  open('#/einstellungen/whoop', { whoop });
   await userEvent.click(await btn('Mit Whoop verbinden'));
   expect(whoop.leave).toHaveBeenCalledWith('https://whoop.example/auth');
 });
 test('noch nicht eingerichtet', async () => {
-  open('#/einstellungen', { whoop: fake(undefined, { connect: broken('setup') }) });
+  open('#/einstellungen/whoop', { whoop: fake(undefined, { connect: broken('setup') }) });
   await userEvent.click(await btn('Mit Whoop verbinden'));
   expect(await screen.findByText('Whoop ist noch nicht eingerichtet. Es fehlen die beiden Schlüssel in Supabase.')).toBeTruthy();
 });
 test('verbunden: trennen erst nach Rückfrage', async () => {
   const whoop = fake({ connected: true, days: 0, workouts: 0 });
-  open('#/einstellungen', { whoop });
+  open('#/einstellungen/whoop', { whoop });
   await userEvent.click(await btn('Whoop trennen'));
   expect(whoop.disconnect).not.toHaveBeenCalled();
   await userEvent.click(await btn('Ja, trennen'));
@@ -31,12 +31,12 @@ test('verbunden: trennen erst nach Rückfrage', async () => {
 test('neue Werte laden die App nach', async () => {
   const store = makeStore();
   store.load = vi.fn(async () => true);
-  open('#/einstellungen', { store, whoop: fake({ connected: true, days: 3, workouts: 1 }) });
+  open('#/einstellungen/whoop', { store, whoop: fake({ connected: true, days: 3, workouts: 1 }) });
   await btn('Whoop trennen');
   expect(store.load).toHaveBeenCalledTimes(1);
 });
 test('ohne Netz ein Satz statt falschem Stand', async () => {
-  open('#/einstellungen', { whoop: fake(undefined, { sync: broken('offline') }) });
+  open('#/einstellungen/whoop', { whoop: fake(undefined, { sync: broken('offline') }) });
   expect(await screen.findByText('Whoop ist gerade nicht erreichbar.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Mit Whoop verbinden' })).toBeNull();
 });
@@ -44,15 +44,22 @@ test('Rücksprung mit Fehler', async () => {
   open('#/einstellungen/fehler', { whoop: fake() });
   expect(await screen.findByText('Die Verbindung mit Whoop hat nicht geklappt. Bitte noch einmal versuchen.')).toBeTruthy();
 });
-test('Übersicht zeigt Whoop-Werte von heute', () => {
-  open('#/', { store: makeStore({ whoopDays: [day] }) });
+test('Verlauf zeigt Whoop-Werte von heute', () => {
+  open('#/fortschritt/koerper', { store: makeStore({ whoopDays: [day] }) });
   for (const text of ['62 %', '7 Std. 17 Min.', '51', '8.123']) expect(screen.getByText(text)).toBeTruthy();
 });
 test('fehlende Werte fallen weg, ohne Whoop kein Block', () => {
-  open('#/', { store: makeStore({ whoopDays: [{ ...day, recovery: null, sleepMin: null, restingHr: null, hrvMs: null }] }) });
+  open('#/fortschritt/koerper', { store: makeStore({ whoopDays: [{ ...day, recovery: null, sleepMin: null, restingHr: null, hrvMs: null }] }) });
   expect(screen.getByText('8.123')).toBeTruthy();
   expect(screen.queryByText('Erholung')).toBeNull();
   cleanup();
-  open('#/', { store: makeStore({ whoopDays: [{ ...day, date: '2027-01-04' }] }) });
-  expect(screen.queryByRole('heading', { name: 'Whoop' })).toBeNull();
+  open('#/fortschritt/koerper', { store: makeStore({ whoopDays: [{ ...day, date: '2027-01-04' }] }) });
+  expect(screen.queryByRole('heading', { name: 'Whoop heute' })).toBeNull();
+});
+test('Startseite: Erholung und Schlaf kurz, Fehlendes fällt weg', () => {
+  open('#/', { store: makeStore({ whoopDays: [day] }) });
+  for (const text of ['62 %', '7:17 h', '0 von 12']) expect(screen.getByText(text)).toBeTruthy();
+  cleanup();
+  open('#/', { store: makeStore({ whoopDays: [{ ...day, recovery: null, sleepMin: null }] }) });
+  expect(screen.queryByText('Erholung')).toBeNull();
 });

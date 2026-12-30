@@ -6,6 +6,8 @@ export const dayInBerlin = (date) => new Intl.DateTimeFormat('sv-SE', { timeZone
 export const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 export const dayMonth = (day) => `${Number(day.slice(8))}. ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 export const longDay = (day) => `${DAYS[new Date(day).getUTCDay()]} ${dayMonth(day)}`;
+const LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export const weekday = (day) => LONG[new Date(day).getUTCDay()];
 export const monthTitle = (month) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 export const addMonths = (month, n) => {
   const d = new Date(`${month}-01`);

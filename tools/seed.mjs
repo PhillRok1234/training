@@ -1,4 +1,4 @@
-// Schreibt private/seed.sql: Übungskatalog, Einheiten und leere Einstellungen für das einzige Konto.
+// Schreibt private/seed.sql: Übungskatalog, Einheiten und leere Einstellungen für das älteste Konto. Weitere Konten legt die App selbst an.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { catalog } from '../src/data/catalog.js';
 import { buildPlan } from '../src/logic/schedule.js';
@@ -28,12 +28,12 @@ on conflict (id) do update set ${all.slice(1).map((c) => `${c} = excluded.${c}`)
 do $seed$
 declare uid uuid;
 begin
-  if (select count(*) from auth.users) <> 1 then raise exception 'Es muss genau ein Konto geben'; end if;
-  select id into uid from auth.users;
-  insert into settings (id, user_id) values ('settings', uid) on conflict (id) do nothing;
+  select id into uid from auth.users order by created_at limit 1;
+  if uid is null then raise exception 'Es gibt noch kein Konto'; end if;
+  insert into settings (id, user_id) values ('settings', uid) on conflict (user_id, id) do nothing;
   insert into sessions (id, user_id, date, kind, label, slots, rounds, minutes, optional) values
 ${sessions.join(',\n')}
-  on conflict (id) do nothing;
+  on conflict (user_id, id) do nothing;
 end $seed$;
 `;
 }

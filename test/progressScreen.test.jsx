@@ -20,7 +20,7 @@ test('Übung mit Stand, Veränderung und Werten je Tag', async () => {
   expect(within(row).getByRole('img').getAttribute('aria-label')).toBe('Verlauf von 42 auf 56 kg');
 });
 test('Wochenwerte: negatives Tempo, Gewicht auch in den Einstellungen, Rest leer', async () => {
-  const { store } = open('#/fortschritt');
+  const { store } = open('#/fortschritt/koerper');
   await userEvent.type(field('Pace of Aging'), '-0,2');
   await userEvent.type(field('Körpergewicht in kg'), '79,5');
   await click('Wochenwerte speichern');
@@ -32,7 +32,7 @@ test('Wochenwerte: negatives Tempo, Gewicht auch in den Einstellungen, Rest leer
   expect(store.get('weekly')).toMatchObject([{ pace: -0.2, vo2max: 46 }]);
 });
 test('Unsinn wird nicht gespeichert', async () => {
-  const { store } = open('#/fortschritt');
+  const { store } = open('#/fortschritt/koerper');
   await userEvent.type(field('VO2max'), 'viel');
   await click('Wochenwerte speichern');
   expect(screen.getByRole('alert')).toBeTruthy();

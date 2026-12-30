@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Ring from './Ring.jsx';
 import { cuesFrom, positionAt, totalMs } from '../logic/timeline.js';
 
 const TICK = 200;
@@ -26,6 +27,15 @@ export function useClock({ segments, startedAt, pausedAt = null, now, beeper }) 
   return { ...positionAt(segments, elapsedMs), leftMs: Math.max(0, totalMs(segments) - elapsedMs) };
 }
 
+export function Dial({ segment, remainingMs }) {
+  return (
+    <Ring size={300} width={14} part={remainingMs / (segment.seconds * 1000)}>
+      <p className="phase">{segment.label}</p>
+      <p className="clock" role="timer">{clock(remainingMs)}</p>
+    </Ring>
+  );
+}
+
 export function SoundHint({ beeper }) {
   const [, tried] = useState(0);
   if (beeper.running()) return null;
@@ -37,12 +47,11 @@ export default function Countdown({ segments, startedAt, now, beeper, skip, onDo
   const at = useClock({ segments, startedAt, now, beeper });
   useEffect(() => { if (at.done) onDone(); }, [at.done]);
   return (
-    <section>
-      <p className="phase">{segments[at.index].label}</p>
-      <p className="clock" role="timer">{clock(at.remainingMs)}</p>
-      <button className="wide" onClick={onDone}>{skip}</button>
+    <div className="timer">
+      <Dial segment={segments[at.index]} remainingMs={at.remainingMs} />
       <SoundHint beeper={beeper} />
       {children}
-    </section>
+      <button className="go" onClick={onDone}>{skip}</button>
+    </div>
   );
 }

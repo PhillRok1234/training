@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import Capture from '../components/Capture.jsx';
 import Countdown from '../components/Countdown.jsx';
-import { Pictures, targetText } from '../components/ExerciseCard.jsx';
+import Icon from '../components/Icon.jsx';
+import { BigPicture, targetText } from '../components/ExerciseCard.jsx';
 import Logged, { countSets, setsSaved } from '../components/Logged.jsx';
 import LogReview, { exerciseList } from '../components/LogReview.jsx';
 import { alternativeFor, choices, keyOf, sessionExercises, toItems } from '../logic/exercises.js';
@@ -51,6 +52,27 @@ function stepFor(exercise, index, mine, target) {
   };
 }
 
+/** Zahl mit Minus und Plus. Der Schritt landet immer auf einem Vielfachen, 11 kg + 2,5 ergibt 12,5. */
+function Stepper({ label, name, value, onChange, by, decimal }) {
+  const id = `feld-${name}`;
+  const n = parseNumber(value);
+  const move = (dir) => {
+    const at = (Number.isNaN(n) ? 0 : n ?? 0) / by;
+    const to = (dir > 0 ? Math.floor(at + 1 + 1e-9) : Math.ceil(at - 1 - 1e-9)) * by;
+    onChange(formatNumber(Math.max(0, Math.round(to * 100) / 100)));
+  };
+  return (
+    <div className="stepper">
+      <label htmlFor={id}>{label}</label>
+      <div>
+        <button aria-label={`${name} weniger`} onClick={() => move(-1)}><Icon name="minus" /></button>
+        <input id={id} inputMode={decimal ? 'decimal' : 'numeric'} value={value} onChange={(e) => onChange(e.target.value)} onFocus={(e) => e.target.select()} />
+        <button aria-label={`${name} mehr`} onClick={() => move(1)}><Icon name="plus" /></button>
+      </div>
+    </div>
+  );
+}
+
 function SetForm({ exercise, step, onSave, onHold, button }) {
   const time = exercise.kind === 'time';
   const hasWeight = exercise.kind === 'weight';
@@ -71,8 +93,8 @@ function SetForm({ exercise, step, onSave, onHold, button }) {
   return (
     <>
       <div className="fields">
-        {hasWeight && <label>{exercise.perHand ? 'Gewicht je Hantel in kg' : 'Gewicht in kg'}<input inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} onFocus={(e) => e.target.select()} /></label>}
-        <label>{time ? 'Sekunden' : 'Wiederholungen'}<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} /></label>
+        {hasWeight && <Stepper decimal name="Gewicht" label={exercise.perHand ? 'Gewicht je Hantel in kg' : 'Gewicht in kg'} value={weight} onChange={setWeight} by={exercise.stepKg || 1} />}
+        <Stepper name={time ? 'Zeit' : 'Anzahl'} label={time ? 'Sekunden' : 'Wiederholungen'} value={amount} onChange={setAmount} by={time ? 5 : 1} />
       </div>
       {alert && <p role="alert">{alert}</p>}
       {time && onHold && <button className="wide" onClick={hold}>Uhr starten</button>}
@@ -84,7 +106,7 @@ function SetForm({ exercise, step, onSave, onHold, button }) {
             {[0, 1, 2, 3, 4].map((n) => <button key={n} aria-label={n === 4 ? '4 oder mehr' : String(n)} onClick={() => save(n)}>{n === 4 ? '4+' : n}</button>)}
           </div>
         </>
-      ) : <button className="go" onClick={() => save(step.reserve ?? null)}>{button}</button>}
+      ) : <button className="go" onClick={() => save(step.reserve ?? null)}><Icon name="check" />{button}</button>}
     </>
   );
 }
@@ -182,7 +204,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
     setRun({ rest: null, hold: null });
     setEditing(null);
   };
-  const painButton = (key) => <button className="wide pain" onClick={() => pain(key)}>Zieht im Rücken</button>;
+  const painButton = (key) => <button className="pain" onClick={() => pain(key)}>Zieht im Rücken</button>;
   const back = `#/tag/${session.date}`;
   const finish = () => {
     store.put('sessions', { ...session, status: 'done', finishedAt: now().toISOString() });
@@ -265,7 +287,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
       return (
         <Countdown key={`rest${run.rest.from}`} segments={[{ label: 'Pause', seconds: run.rest.seconds, tone: 'easy' }]} startedAt={run.rest.from}
           now={now} beeper={beeper} skip="Pause beenden" onDone={() => setRun({ rest: null })}>
-          <p>Danach: {exercise.name}, {title}</p>
+          <p className="glass">Danach: {exercise.name}, {title}</p>
           {run.rest.of && painButton(run.rest.of)}
         </Countdown>
       );
@@ -280,35 +302,40 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
     }
     const harder = target.reason === 'harder' && !mine.length && choices(list, session.place, gates, catalog).find((e) => e.id === exercise.harderId);
     return (
-      <section>
-        <p>Übung {index + 1} von {steps.length}</p>
-        <h2>{exercise.name}</h2>
-        <p className="phase">{title}</p>
-        {step.type === 'test' && <p>Nimm ein Gewicht, das du 5 bis 10 Mal sauber schaffst, mit etwa 2 in Reserve. Kein Maximalversuch.</p>}
-        {step.type === 'work' && WHY[target.reason] && <p>{WHY[target.reason]}</p>}
-        {exercise.perSide && step.type !== 'test' && <p>Angabe je Seite. Ein Satz sind beide Seiten.</p>}
+      <div className="lift">
+        <div className="steps" role="img" aria-label={`Übung ${index + 1} von ${steps.length}`}>{steps.map(({ exercise: e }, i) => <i key={keyOf(e)} className={i <= index ? 'on' : ''} />)}</div>
+        {exercise.images && <BigPicture key={exercise.id} exercise={exercise} />}
+        <div>
+          <h2>{exercise.name}</h2>
+          <p className="set-no">{title}</p>
+          {step.type === 'test' && <p>Nimm ein Gewicht, das du 5 bis 10 Mal sauber schaffst, mit etwa 2 in Reserve. Kein Maximalversuch.</p>}
+          {step.type === 'work' && WHY[target.reason] && <p>{WHY[target.reason]}</p>}
+          {exercise.perSide && step.type !== 'test' && <p>Angabe je Seite. Ein Satz sind beide Seiten.</p>}
+          {exercise.backNote && <p className="back">Rücken: {exercise.backNote}</p>}
+        </div>
         {harder && <button className="wide" onClick={() => replaceBy(harder)}>Schwerer: {harder.name}</button>}
         <SetForm key={`${keyOf(exercise)}${step.kind}${step.setNo}`} exercise={exercise} button="Satz fertig" onSave={saveSet}
           step={run.held?.of === keyOf(exercise) ? { ...step, seconds: run.held.seconds } : step}
           onHold={(seconds) => { beeper.start(); setRun({ hold: { from: time(), seconds }, held: { of: keyOf(exercise), seconds } }); }} />
+        <div className="row"><button onClick={() => setPicking('swap')}>Andere Übung</button>{painButton(keyOf(exercise))}</div>
         <LoggedSets sets={mine} onEdit={setEditing} />
-        {painButton(keyOf(exercise))}
-        <Pictures exercise={exercise} />
         {exercise.cue && <p>{exercise.cue}</p>}
-        {exercise.backNote && <p className="back">Rücken: {exercise.backNote}</p>}
         <div className="row">
-          <button onClick={() => { setSpoken([]); setSpeaking(true); }}>Sätze einsprechen</button>
-          <button onClick={() => setPicking('swap')}>Andere Übung</button>
-          <button onClick={() => change(index, { sets: exercise.sets + 1 })}>Ein Satz mehr</button>
-          <button onClick={() => change(index, { ended: true })}>Übung auslassen</button>
+          <button className="plain" onClick={() => change(index, { sets: exercise.sets + 1 })}>Ein Satz mehr</button>
+          <button className="plain" onClick={() => change(index, { ended: true })}>Übung auslassen</button>
         </div>
-      </section>
+      </div>
     );
   };
+  // Einsprechen geht nur, solange gerade eine Übung dran ist.
+  const canSpeak = run.startedAt && current && !editing && !speaking && !picking && !run.cardio && !run.rest && !run.hold && current.step.type !== 'pain';
 
   return (
     <main>
-      <header className="bar"><button aria-label="Zurück" onClick={() => go(back)}>‹</button><h1>{session.label}</h1><span /></header>
+      <header className="bar">
+        <button className="round" aria-label="Zurück" onClick={() => go(back)}><Icon name="back" /></button><h1>{session.label}</h1>
+        {canSpeak ? <button className="round" aria-label="Sätze einsprechen" onClick={() => { setSpoken([]); setSpeaking(true); }}><Icon name="mic" /></button> : <span />}
+      </header>
       {countSets(spoken) > 0 && <p role="status">{setsSaved(countSets(spoken))}</p>}
       {spoken.some((e) => e.type === 'sauna') && <p role="status">Trink jetzt mindestens einen halben Liter Wasser.</p>}
       {body()}

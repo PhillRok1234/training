@@ -13,6 +13,7 @@ import { createWhoop } from './lib/whoop.js';
 import { shrink } from './lib/photo.js';
 import { createSpeech } from './lib/speech.js';
 import { signedInAfter } from './lib/session.js';
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import './styles.css';
 
 const store = createStore({ remote: createRemote(supabase), storage: localStorage });
@@ -32,11 +33,15 @@ const updateSW = registerSW({ onNeedRefresh: () => showUpdate() });
 
 function Root() {
   const [signedIn, setSignedIn] = useState(() => !!localStorage.getItem(AUTH_KEY));
+  const [uid, setUid] = useState(null);
   const [update, setUpdate] = useState(false);
   useEffect(() => {
     showUpdate = () => setUpdate(true);
-    const { data } = supabase.auth.onAuthStateChange((event, session) =>
-      setSignedIn((before) => signedInAfter(before, event, session, !!localStorage.getItem(AUTH_KEY))));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Vor allem anderen: Der Bestand auf dem Gerät gehört zu genau einem Konto.
+      if (session) { store.claim(session.user.id); setUid(session.user.id); }
+      setSignedIn((before) => signedInAfter(before, event, session, !!localStorage.getItem(AUTH_KEY)));
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
@@ -44,6 +49,7 @@ function Root() {
     const sync = async () => {
       if (document.visibilityState !== 'visible') return;
       await store.load();
+      if (!uid) return;
       // Fällt Whoop aus, läuft die App ohne neue Werte weiter. Den Grund zeigen die Einstellungen.
       const news = await whoop.sync().catch(() => null);
       if (news?.days || news?.workouts) store.load();
@@ -52,11 +58,12 @@ function Root() {
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', sync);
     return () => { window.removeEventListener('online', sync); document.removeEventListener('visibilitychange', sync); };
-  }, [signedIn]);
+  }, [signedIn, uid]);
 
   if (!signedIn) return <Login auth={supabase.auth} />;
-  const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); store.clear(); setSignedIn(false); };
-  return <App store={store} now={now} beeper={sound} onLogout={logout} ai={ai} whoop={whoop} update={update ? () => updateSW(true) : null} />;
+  const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); store.clear(); setUid(null); setSignedIn(false); };
+  const setPassword = async (password) => (await supabase.auth.updateUser({ password })).error;
+  return <App store={store} now={now} beeper={sound} onLogout={logout} onPassword={setPassword} ai={ai} whoop={whoop} update={update ? () => updateSW(true) : null} />;
 }
 
 createRoot(document.getElementById('root')).render(<Root />);

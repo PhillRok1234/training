@@ -75,6 +75,22 @@ export function nextWeek(sessions, today) {
   return out;
 }
 
+const START_WEEKS = 4;
+/** Plan für ein neues Konto: das Wochenmuster ohne persönliche Ausnahmen, frühestens ab dem Programmstart. */
+export function startPlan(today) {
+  const from = today < START ? START : today;
+  const end = addDays(mondayOf(from), START_WEEKS * 7);
+  const out = [];
+  for (let date = from; date < end; date = addDays(date, 1)) {
+    for (const kind of WEEK[new Date(date).getUTCDay()]) {
+      const s = { ...unit(date, kind), place: 'gym', items: null, status: 'planned', finishedAt: null };
+      if (kind === 'intervals') s.rounds = out.some((x) => x.kind === kind) ? 4 : 3;
+      out.push(s);
+    }
+  }
+  return out;
+}
+
 export function moveSession(sessions, id, newDate) {
   const moved = sessions.map((s) => (s.id === id ? { ...s, date: newDate } : s));
   const me = moved.find((s) => s.id === id);

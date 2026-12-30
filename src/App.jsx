@@ -7,10 +7,11 @@ import Strength from './screens/Strength.jsx';
 import Timed from './screens/Timed.jsx';
 import Nav from './components/Nav.jsx';
 import Overview from './screens/Overview.jsx';
+import Welcome, { Loading } from './screens/Welcome.jsx';
 import { dayInBerlin, isDay } from './logic/dates.js';
 import { isStrength } from './logic/schedule.js';
 
-export default function App({ store, now, beeper, onLogout, update, ai, whoop }) {
+export default function App({ store, now, beeper, onLogout, onPassword, update, ai, whoop }) {
   useSyncExternalStore(store.subscribe, store.version);
   const [hash, setHash] = useState(window.location.hash);
   const [, refresh] = useState(0);
@@ -22,11 +23,13 @@ export default function App({ store, now, beeper, onLogout, update, ai, whoop })
     document.addEventListener('visibilitychange', seen);
     return () => { window.removeEventListener('hashchange', read); document.removeEventListener('visibilitychange', seen); };
   }, []);
-  useEffect(() => { window.scrollTo?.(0, 0); }, [hash]);
   const go = useCallback((to) => { window.location.hash = to; setHash(to); }, []);
 
   const today = dayInBerlin(now());
-  const [, route, arg] = decodeURIComponent(hash).split('/');
+  // Zum Beispiel #/tag/2027-01-05/essen/neu: Seite, Tag, Reiter, gleich zu öffnendes Formular
+  const [, route, arg, tab, action] = decodeURIComponent(hash).split('/');
+  // Ein Formular holt sich selbst ins Bild.
+  useEffect(() => { if (!action) window.scrollTo?.(0, 0); }, [route, arg, tab]);
   const day = isDay(arg ?? '') ? arg : today;
   // Wer „Heute“ geöffnet hat, will nach Mitternacht den neuen Tag. Bewusst geöffnete Tage bleiben.
   const opened = useRef({});
@@ -36,6 +39,9 @@ export default function App({ store, now, beeper, onLogout, update, ai, whoop })
     const typing = document.querySelector('main textarea, main input:not([type=checkbox])');
     if (outdated && !typing) go(`#/tag/${today}`);
   }, [outdated, today, go]);
+  if (!store.get('settings')[0]) {
+    return store.loaded() ? <Welcome store={store} today={today} go={go} /> : <Loading store={store} onLogout={onLogout} />;
+  }
   const session = route === 'einheit' && store.get('sessions').find((s) => s.id === arg);
   if (session) {
     const Screen = isStrength(session.kind) ? Strength : Timed;
@@ -46,11 +52,11 @@ export default function App({ store, now, beeper, onLogout, update, ai, whoop })
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
       {outdated && <p role="note" className="outdated">Diese Seite ist nicht mehr heute. <a href={`#/tag/${today}`}>Zu heute</a></p>}
       {route === 'kalender' ? <Calendar store={store} today={today} start={day} go={go} />
-        : route === 'fortschritt' ? <Progress store={store} today={today} />
-        : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} whoop={whoop} result={arg} year={Number(today.slice(0, 4))} />
-          : route === 'tag' ? <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />
+        : route === 'fortschritt' ? <Progress store={store} today={today} tab={arg} />
+        : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} onPassword={onPassword} whoop={whoop} arg={arg} year={Number(today.slice(0, 4))} />
+          : route === 'tag' ? <Day key={`${day}/${tab}`} store={store} date={day} tab={tab} action={action} today={today} now={now} go={go} ai={ai} />
             : <Overview store={store} today={today} />}
-      <Nav route={route} day={day} today={today} />
+      <Nav route={route} day={day} today={today} go={go} />
     </>
   );
 }

@@ -8,7 +8,7 @@ const nav = () => screen.queryByRole('navigation');
 
 test('Start zeigt die Übersicht', () => {
   open('#/');
-  expect(screen.getByRole('heading', { name: 'Übersicht' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Hallo' })).toBeTruthy();
   expect(link('Kraft A starten').getAttribute('href')).toBe('#/einheit/2027-01-05-strength_a');
 });
 test('Leiste führt zu heute und zum Kalender', async () => {
@@ -30,15 +30,16 @@ test('erledigte Einheit hat keinen Start', async () => {
   expect(screen.getByText('erledigt')).toBeTruthy();
 });
 test('Woche und Verlauf in Worten', () => {
-  open('#/');
+  open('#/fortschritt/wochen');
   expect(screen.getByText('Krafttraining').closest('tr').textContent).toBe('Krafttraining0 von 3');
-  expect(screen.getByText('4. bis 10. Januar')).toBeTruthy();
-  expect(screen.getByText('25. bis 31. Januar')).toBeTruthy();
+  expect(screen.getByRole('rowheader', { name: '4.1.' }).closest('tr').textContent).toBe('4.1.0 von 1200');
 });
 test('vor dem Start: nächste Einheit, keine leere Woche', () => {
   open('#/', { now: () => new Date('2026-12-30T09:00:00+01:00') });
   expect(screen.getByText('Heute ist nichts geplant.')).toBeTruthy();
   expect(link(/Als Nächstes: Intervalle am 4. Januar/)).toBeTruthy();
+  cleanup();
+  open('#/fortschritt/wochen', { now: () => new Date('2026-12-30T09:00:00+01:00') });
   expect(screen.getByText('Diese Woche ist nichts geplant.')).toBeTruthy();
 });
 test('Supplements lassen sich hier abhaken', async () => {

@@ -150,3 +150,63 @@ test('eine geänderte Einheit bleibt im Ausgangskorb vor ihren Sätzen', async (
   await store.flush();
   expect(remote.upsert.mock.calls.map(([t, r]) => [t, r.status])).toEqual([['sessions', 'done'], ['sets', undefined]]);
 });
+
+test('jedes Konto hat auf dem Gerät seinen eigenen Bestand, Vorgemerktes bleibt beim Besitzer', async () => {
+  store.claim('anna');
+  net = false;
+  await store.put('sets', row);
+  store.claim('ben');
+  expect(store.get('sets')).toEqual([]);
+  net = true;
+  await store.flush();
+  expect(remote.upsert.mock.calls.filter(([, r]) => r.userId === 'ben')).toEqual([]);
+  store.claim('anna');
+  expect(store.get('sets')).toEqual([row]);
+  await store.flush();
+  expect(remote.rows('sets')).toEqual([{ ...row, userId: 'anna' }]);
+});
+test('der Bestand von vor den Konten geht an das erste angemeldete Konto', async () => {
+  await store.put('sets', row);
+  store.claim('anna');
+  expect(store.get('sets')).toEqual([row]);
+  store.claim('ben');
+  expect(store.get('sets')).toEqual([]);
+});
+test('dasselbe Konto erneut: nichts ändert sich, auch nach einem Neustart', async () => {
+  store.claim('anna');
+  await store.put('sets', row);
+  const again = createStore({ remote, storage });
+  again.claim('anna');
+  expect(again.get('sets')).toEqual([row]);
+});
+test('Laden, das beim Kontowechsel noch läuft, landet nicht im anderen Konto', async () => {
+  store.claim('anna');
+  await store.put('sets', row);
+  const real = remote.fetchAll;
+  const gates = [];
+  remote.fetchAll = async (t) => { const rows = await real(t); await new Promise((ok) => gates.push(ok)); return rows; };
+  const slow = store.load();
+  await new Promise((ok) => setTimeout(ok));
+  store.claim('ben');
+  gates.forEach((ok) => ok());
+  expect(await slow).toBe(false);
+  expect(store.get('sets')).toEqual([]);
+  expect(store.loaded()).toBe(false);
+});
+test('nach dem Kontowechsel startet sofort ein eigenes Laden', async () => {
+  store.claim('anna');
+  remote.fetchAll = () => new Promise(() => {});
+  store.load();
+  await new Promise((ok) => setTimeout(ok));
+  store.claim('ben');
+  remote.fetchAll = async () => [];
+  expect(await store.load()).toBe(true);
+});
+test('weiß, ob schon einmal vollständig geladen wurde', async () => {
+  net = false;
+  await store.load();
+  expect(store.loaded()).toBe(false);
+  net = true;
+  await store.load();
+  expect(createStore({ remote, storage }).loaded()).toBe(true);
+});

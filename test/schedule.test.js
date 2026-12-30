@@ -1,4 +1,4 @@
-import { buildPlan, isStrength, moveSession } from '../src/logic/schedule.js';
+import { buildPlan, isStrength, moveSession, startPlan } from '../src/logic/schedule.js';
 
 const plan = buildPlan();
 const on = (d) => plan.filter((s) => s.date === d).map((s) => s.kind);
@@ -44,4 +44,20 @@ test('Rückenblock wird ab 18.01. länger', () => {
   expect(plan.find((s) => s.id === '2027-01-15-core')).toBeUndefined();
   expect(plan.find((s) => s.id === '2027-01-13-core').rounds).toBe(1);
   expect(plan.find((s) => s.id === '2027-01-18-core').rounds).toBe(2);
+});
+
+const starts = (today) => startPlan(today);
+test('Startplan für ein neues Konto: vier Wochen ohne persönliche Ausnahmen und ohne Rückenblock', () => {
+  const p = starts('2026-12-31');
+  const kinds = (d) => p.filter((s) => s.date === d).map((s) => s.kind);
+  expect([p[0].date, p.at(-1).date]).toEqual(['2027-01-04', '2027-01-31']);
+  expect([kinds('2027-01-08'), kinds('2027-01-14'), kinds('2027-01-16')]).toEqual([['intervals', 'stretch'], ['strength_b'], ['strength_c']]);
+  expect(p.some((s) => s.kind === 'core')).toBe(false);
+  expect(p.filter((s) => s.kind === 'intervals').map((s) => s.rounds).slice(0, 2)).toEqual([3, 4]);
+  expect(p[0]).toMatchObject({ place: 'gym', status: 'planned', items: null });
+});
+test('Startplan mitten in der Woche beginnt heute, nicht in der Vergangenheit', () => {
+  const p = starts('2027-01-14');
+  expect([p[0].date, p[0].kind, p.at(-1).date]).toEqual(['2027-01-14', 'strength_b', '2027-02-07']);
+  expect(p.find((s) => s.kind === 'intervals').rounds).toBe(3);
 });

@@ -1,89 +1,70 @@
 import React from 'react';
+import Icon from '../components/Icon.jsx';
 import { Intake } from '../components/Meals.jsx';
 import Suggestions from '../components/Suggestions.jsx';
 import Supplements from '../components/Supplements.jsx';
-import { activitiesOf, bonusOf } from '../logic/activity.js';
-import { dayMonth, longDay } from '../logic/dates.js';
-import { missingProtein } from '../logic/nutrition.js';
-import { history, weekStats } from '../logic/week.js';
-import { nextWeek } from '../logic/schedule.js';
+import { bonusOf } from '../logic/activity.js';
+import { dayMonth, weekday } from '../logic/dates.js';
+import { sessionExercises } from '../logic/exercises.js';
+import { isStrength, nextWeek } from '../logic/schedule.js';
+import { mondayOf } from '../logic/week.js';
 import { about, byOrder, nextSession } from './Day.jsx';
 
-const ROWS = [
-  ['strength', 'Krafttraining'], ['hardMinutes', 'Harte Minuten'], ['easyMinutes', 'Lockere Minuten'], ['core', 'Rückenblock'],
-  ['stretch', 'Dehnen'], ['proteinDays', 'Tage mit genug Eiweiß'], ['sport', 'Sport'], ['sauna', 'Sauna'],
-];
-const span = ({ monday, sunday }) => (monday.slice(0, 7) === sunday.slice(0, 7)
-  ? `${Number(monday.slice(8))}. bis ${dayMonth(sunday)}` : `${dayMonth(monday)} bis ${dayMonth(sunday)}`);
-
-/** Werte von heute. Was Whoop noch nicht ausgewertet hat, fehlt. */
-function Whoop({ day }) {
-  const values = day ? [
-    ['Erholung', day.recovery, (n) => `${n} %`], ['Schlaf', day.sleepMin, (n) => `${Math.floor(n / 60)} Std. ${n % 60} Min.`],
-    ['Ruhepuls', day.restingHr, String], ['Schritte', day.steps, (n) => n.toLocaleString('de-DE')],
-  ].filter(([, n]) => n != null) : [];
-  if (!values.length) return null;
-  return (
-    <section>
-      <h2>Whoop</h2>
-      <table><tbody>{values.map(([name, n, show]) => <tr key={name}><th scope="row">{name}</th><td>{show(n)}</td></tr>)}</tbody></table>
-    </section>
-  );
-}
+const hours = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`;
 
 export default function Overview({ store, today }) {
   const settings = store.get('settings')[0] ?? {};
-  const data = { sessions: store.get('sessions'), activities: activitiesOf(store), meals: store.get('meals'), settings };
-  const list = data.sessions.filter((s) => s.date === today && s.status !== 'skipped').sort(byOrder);
-  const next = nextSession(data.sessions, today);
-  const week = weekStats(data, today);
-  const more = nextWeek(data.sessions, today);
-  // Eiweißtage allein machen noch keine Trainingswoche.
-  const rows = ROWS.filter(([key]) => week[key].done > 0 || (week[key].target && key !== 'proteinDays'));
-  if (rows.length && week.proteinDays.target && !rows.some(([k]) => k === 'proteinDays')) rows.push(ROWS.find(([k]) => k === 'proteinDays'));
+  const sessions = store.get('sessions').filter((s) => s.status !== 'skipped');
+  const list = sessions.filter((s) => s.date === today).sort(byOrder);
+  const next = nextSession(sessions, today);
+  const more = nextWeek(store.get('sessions'), today);
+  const whoop = store.get('whoopDays').find((d) => d.date === today);
+  const week = sessions.filter((s) => mondayOf(s.date) === mondayOf(today) && !s.optional);
+  const main = list.find((s) => s.status !== 'done');
+  const rest = list.filter((s) => s !== main);
+  const detail = (s) => {
+    if (!isStrength(s.kind)) return about(s);
+    const n = sessionExercises(s, { backOk: !!settings.backOk }, store.get('exercises')).length;
+    return `${n} Übungen, ${s.place === 'home' ? 'zu Hause' : 'im Gym'}`;
+  };
+  // Was Whoop noch nicht ausgewertet hat, fehlt.
+  const tiles = [
+    whoop?.recovery != null && ['Erholung', `${whoop.recovery} %`, 'heart', 'c2'],
+    whoop?.sleepMin != null && ['Schlaf', hours(whoop.sleepMin), 'moon', 'c1'],
+    week.length > 0 && ['Einheiten', `${week.filter((s) => s.status === 'done').length} von ${week.length}`, 'sport', 'c3'],
+  ].filter(Boolean);
   return (
     <main>
-      <header className="bar left"><h1>Übersicht</h1><a className="plainlink" href="#/einstellungen">Einstellungen</a></header>
+      <header className="hello">
+        <div><p>{weekday(today)}, {dayMonth(today)}</p><h1>{settings.name ? `Hallo ${settings.name}` : 'Hallo'}</h1></div>
+        <a className="round" href="#/einstellungen" aria-label="Profil und Einstellungen"><Icon name="person" /></a>
+      </header>
+      {tiles.length > 0 && (
+        <div className="stats">
+          {tiles.map(([name, value, icon, color]) => <div key={name}><i className={`dot ${color}`}><Icon name={icon} size={18} /></i><b>{value}</b><small>{name}</small></div>)}
+        </div>
+      )}
       <Suggestions store={store} today={today} />
-      <section>
-        <h2>{longDay(today)}</h2>
-        {!list.length && <p>Heute ist nichts geplant.</p>}
-        {!list.length && next && <a className="next" href={`#/tag/${next.date}`}>Als Nächstes: {next.label} am {dayMonth(next.date)}</a>}
-        {list.map((s) => (
-          <div key={s.id} className="head item">
-            <p>{s.label}{about(s) && <small>{about(s)}</small>}</p>
-            {s.status === 'done' ? <span>erledigt</span> : <a className="go" aria-label={`${s.label} starten`} href={`#/einheit/${s.id}`}>Start</a>}
-          </div>
+      <section className="hero">
+        <div className="head">
+          {main ? <div><p>Heute dran</p><h2><a href={`#/tag/${today}`}>{main.label}</a></h2><p>{detail(main)}</p></div>
+            : <div><p>Heute</p><h2>{list.length ? 'Alles geschafft' : 'Frei'}</h2><p>{list.length ? 'Gut gemacht.' : 'Heute ist nichts geplant.'}</p></div>}
+          {main && <a className="play" aria-label={`${main.label} starten`} href={`#/einheit/${main.id}`}><Icon name="play" size={28} /></a>}
+        </div>
+        {!main && next && <a className="next" href={`#/tag/${next.date}`}>Als Nächstes: {next.label} am {dayMonth(next.date)}</a>}
+        <Intake short meals={store.get('meals')} settings={settings} date={today} bonus={bonusOf(store, today)} />
+      </section>
+      <section className="plainbox">
+        <h2>Heute noch</h2>
+        {rest.map((s) => (
+          <a key={s.id} className="card link" href={s.status === 'done' ? `#/tag/${today}` : `#/einheit/${s.id}`} aria-label={s.status === 'done' ? undefined : `${s.label} starten`}>
+            {s.status === 'done' ? <b className="no ok"><Icon name="check" size={16} /></b> : <b className="no open" />}
+            <span><b>{s.label}</b><small>{s.status === 'done' ? 'erledigt' : detail(s)}</small></span><Icon name="next" size={18} />
+          </a>
         ))}
+        <Supplements compact store={store} date={today} settings={settings} />
       </section>
-      <section>
-        <h2>Essen</h2>
-        <Intake short meals={data.meals} settings={settings} date={today} bonus={bonusOf(store, today)} />
-        <a className="next" href={`#/tag/${today}`}>Essen eintragen</a>
-      </section>
-      <Supplements store={store} date={today} settings={settings} missing={missingProtein(data.meals, settings, today)} />
-      <Whoop day={store.get('whoopDays').find((d) => d.date === today)} />
-      <section>
-        <h2>Diese Woche</h2>
-        {rows.length ? (
-          <table><tbody>
-            {rows.map(([key, name]) => (
-              <tr key={key} className={week[key].target && week[key].done >= week[key].target ? 'reached' : ''}><th scope="row">{name}</th>
-                <td>{week[key].target ? `${week[key].done} von ${week[key].target}` : week[key].done}</td></tr>
-            ))}
-          </tbody></table>
-        ) : <p>Diese Woche ist nichts geplant.</p>}
-        {more?.length > 0 && <button className="wide" onClick={() => more.forEach((s) => store.put('sessions', s))}>Nächste Woche planen</button>}
-      </section>
-      <section>
-        <h2>Verlauf</h2>
-        <table><tbody>
-          {history(data).map((w) => (
-            <tr key={w.monday}><th scope="row">{span(w)}</th>
-              <td>{w.done} von {w.planned} Einheiten<small>{w.proteinDays === 1 ? '1 Eiweißtag' : `${w.proteinDays} Eiweißtage`}</small></td></tr>
-          ))}
-        </tbody></table>
-      </section>
+      {more?.length > 0 && <button className="wide" onClick={() => more.forEach((s) => store.put('sessions', s))}>Nächste Woche planen</button>}
     </main>
   );
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { open, makeStore } from './helpers.jsx';
 
 afterEach(cleanup);
-const DAY = '#/tag/2027-01-05';
+const DAY = '#/tag/2027-01-05/essen';
 const btn = (name) => screen.getByRole('button', { name });
 const click = (name) => userEvent.click(btn(name));
 const field = (name) => screen.getByLabelText(name);
@@ -173,15 +173,15 @@ test('Hinweis nennt nur, was wirklich fehlt', () => {
   expect(screen.getByRole('link', { name: 'Für dein Tagesziel fehlt noch: Rechenformel' })).toBeTruthy();
 });
 test('Eiweißpulver sagt, was fehlt', () => {
-  open(DAY, { store: makeStore({ settings: body, meals: [row({ proteinG: 88 })] }) });
+  open('#/tag/2027-01-05/supplements', { store: makeStore({ settings: body, meals: [row({ proteinG: 88 })] }) });
   expect(screen.getByText('heute fehlen noch 40 g Eiweiß')).toBeTruthy();
   cleanup();
-  open(DAY, { store: makeStore({ settings: body, meals: [row({ proteinG: 130 })] }) });
+  open('#/tag/2027-01-05/supplements', { store: makeStore({ settings: body, meals: [row({ proteinG: 130 })] }) });
   expect(screen.getByText('heute nicht nötig')).toBeTruthy();
 });
 test('Doppeltippen auf Nochmal speichert eine Mahlzeit', async () => {
   const skyr = (n) => ({ id: `m${n}`, date: '2027-01-04', title: 'Skyr', source: 'text', items: [], kcal: 126, proteinG: 22, carbsG: 8, fatG: 0, eatenAt: `2027-01-04T0${n}:00:00Z`, deleted: false });
-  const { store } = open('#/tag/2027-01-05', { store: makeStore({ meals: [skyr(1), skyr(2)] }) });
+  const { store } = open('#/tag/2027-01-05/essen', { store: makeStore({ meals: [skyr(1), skyr(2)] }) });
   // Nach dem ersten Tippen liegt dort ein neuer Knopf, den der zweite Tipp trifft.
   await click('Nochmal: Skyr');
   await click('Nochmal: Skyr');

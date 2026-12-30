@@ -30,35 +30,35 @@ test('Beinpresse erst nach Freigabe', () => {
   expect(screen.getByText('Beinpresse')).toBeTruthy();
 });
 test('Kreatin gesperrt, nach Freigabe abhakbar', async () => {
-  open('#/tag/2027-01-05');
+  open('#/tag/2027-01-05/supplements');
   expect(screen.getByRole('checkbox', { name: /Kreatin.*Erst nach Freigabe in den Einstellungen/ })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: /Kreatin/ }).disabled).toBe(true);
   cleanup();
-  const { store } = open('#/tag/2027-01-05', { store: makeStore({ settings: { creatineOk: true } }) });
+  const { store } = open('#/tag/2027-01-05/supplements', { store: makeStore({ settings: { creatineOk: true } }) });
   await userEvent.click(screen.getByRole('checkbox', { name: /Kreatin/ }));
   expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-creatine', date: '2027-01-05', item: 'creatine', taken: true }]);
   await userEvent.click(screen.getByRole('checkbox', { name: /Kreatin/ }));
   expect(store.get('supplementLog')[0].taken).toBe(false);
 });
 test('Omega-3 ist sofort abhakbar', async () => {
-  const { store } = open('#/tag/2027-01-05');
+  const { store } = open('#/tag/2027-01-05/supplements');
   await userEvent.click(screen.getByRole('checkbox', { name: /Omega-3/ }));
   expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-omega3', date: '2027-01-05', item: 'omega3', taken: true }]);
 });
 test.each([[/Magnesium/, 'magnesiumOk', 'magnesium'], [/Vitamin D/, 'vitaminDOk', 'vitaminD']])('%s gesperrt bis zur Freigabe nach dem Bluttest', async (name, key, item) => {
-  open('#/tag/2027-01-05');
+  open('#/tag/2027-01-05/supplements');
   expect(screen.getByRole('checkbox', { name }).disabled).toBe(true);
   expect(screen.getByRole('checkbox', { name }).closest('label').textContent).toContain('Erst nach dem Bluttest');
   cleanup();
-  open('#/einstellungen');
+  open('#/einstellungen/freigaben');
   await userEvent.click(screen.getByRole('checkbox', { name }));
   cleanup();
-  const { store } = open('#/tag/2027-01-05', { store: makeStore({ settings: { [key]: true } }) });
+  const { store } = open('#/tag/2027-01-05/supplements', { store: makeStore({ settings: { [key]: true } }) });
   await userEvent.click(screen.getByRole('checkbox', { name }));
   expect(store.get('supplementLog')[0]).toMatchObject({ item, taken: true });
 });
 test('Freigabe in den Einstellungen wird gespeichert', async () => {
-  const { store } = open('#/einstellungen');
+  const { store } = open('#/einstellungen/freigaben');
   await userEvent.click(screen.getByRole('checkbox', { name: /Magnesium/ }));
   await userEvent.click(screen.getByRole('checkbox', { name: /Vitamin D/ }));
   expect(store.get('settings')[0]).toMatchObject({ magnesiumOk: true, vitaminDOk: true, creatineOk: false });
@@ -107,6 +107,7 @@ test('Einstellungen: Komma beim Gewicht, Freigaben', async () => {
   const { store } = open('#/einstellungen');
   await userEvent.type(screen.getByLabelText('Gewicht in kg'), '81,5');
   await userEvent.tab();
+  await userEvent.click(screen.getByRole('link', { name: 'Freigaben' }));
   await userEvent.click(screen.getByRole('checkbox', { name: /Schwere Beinübungen/ }));
   expect(store.get('settings')[0]).toMatchObject({ weightKg: 81.5, backOk: true });
 });
@@ -180,7 +181,7 @@ describe('Nacht im Hintergrund', () => {
     expect(screen.queryByText(/nicht mehr heute/)).toBeNull();
   });
   test('offener Eintrag bleibt stehen, mit Hinweis', async () => {
-    const { morning } = night('#/tag/2027-01-05');
+    const { morning } = night('#/tag/2027-01-05/essen');
     await userEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
     await userEvent.type(screen.getByLabelText('Name der Mahlzeit'), 'Suppe');
     await morning();

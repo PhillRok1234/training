@@ -102,7 +102,7 @@ test('in der Krafteinheit: Sätze zählen dort und die Einheit geht weiter', asy
   const { store } = await speak([curl], { hash: '#/einheit/2027-01-07-strength_b', button: 'Sätze einsprechen' });
   await click('Speichern');
   expect(store.get('sets').map((s) => s.sessionId)).toEqual(Array(3).fill('2027-01-07-strength_b'));
-  expect(screen.getByText(/Übung 1 von 8/)).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Übung 1 von 8/ })).toBeTruthy();
 });
 test('freie Einheit steht erledigt am Tag', async () => {
   await speak([curl], { hash: '#/tag/2027-01-06' });
@@ -148,15 +148,18 @@ test('Sauna in der Krafteinheit: Trinkhinweis', async () => {
   expect(screen.getByText('Trink jetzt mindestens einen halben Liter Wasser.')).toBeTruthy();
 });
 test('Kalorien laut Whoop erhöhen das Tagesziel', async () => {
-  const { store } = open('#/tag/2027-01-06', { store: makeStore({ settings: { weightKg: 80, heightCm: 180, birthYear: 1987, sex: 'm' } }) });
+  const { store } = open('#/tag/2027-01-06/essen', { store: makeStore({ settings: { weightKg: 80, heightCm: 180, birthYear: 1987, sex: 'm' } }) });
   const goal = () => Number(screen.getByRole('progressbar', { name: 'Kalorien' }).getAttribute('aria-valuemax'));
+  const tab = (name) => userEvent.click(screen.getByRole('link', { name }));
   const before = goal();
+  await tab('Training');
   await click('Aktivität oder Sauna eintragen');
   await userEvent.type(field('Sportart'), 'Tennis');
   await userEvent.type(field('Minuten'), '60');
   await userEvent.type(field('Kalorien laut Whoop'), '600');
   await click('Speichern');
   expect(store.get('activities')[0].kcal).toBe(600);
+  await tab('Essen');
   expect(goal() - before).toBe(400);
   expect(screen.getByText('Darin 400 kcal für Sport.')).toBeTruthy();
 });

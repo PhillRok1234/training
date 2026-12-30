@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Pictures } from '../components/ExerciseCard.jsx';
-import { clock, SoundHint, useClock } from '../components/Countdown.jsx';
+import Icon from '../components/Icon.jsx';
+import { clock, Dial, SoundHint, useClock } from '../components/Countdown.jsx';
 import { coreTimeline, easyTimeline, intervalTimeline, stretchTimeline, totalMs } from '../logic/timeline.js';
 
 const INTRO = {
@@ -32,9 +33,8 @@ function Running({ segments, run, setRun, now, beeper, catalog, finish }) {
   const exercise = segment.exerciseId && catalog.find((e) => e.id === segment.exerciseId);
   const time = () => now().getTime(); // erst beim Tippen lesen, die Anzeige kann stehen
   return (
-    <section className={segment.tone}>
-      <p className="phase">{segment.label}</p>
-      <p className="clock" role="timer">{clock(at.remainingMs)}</p>
+    <div className={`timer ${segment.tone}`}>
+      <Dial segment={segment} remainingMs={at.remainingMs} />
       <p>{next && segment.tone !== 'switch' ? `Danach: ${next.label.replace('Gleich: ', '')} · ` : ''}insgesamt noch {clock(at.leftMs)}</p>
       <div className="row">
         {run.pausedAt
@@ -44,7 +44,7 @@ function Running({ segments, run, setRun, now, beeper, catalog, finish }) {
       </div>
       {!run.pausedAt && <SoundHint beeper={beeper} />}
       {exercise && <><Pictures exercise={exercise} /><p>{exercise.cue}</p></>}
-    </section>
+    </div>
   );
 }
 
@@ -61,7 +61,7 @@ export default function Timed({ store, session, now, beeper, go }) {
   };
   return (
     <main>
-      <header className="bar"><button aria-label="Zurück" onClick={() => go(back)}>‹</button><h1>{session.label}</h1><span /></header>
+      <header className="bar"><button className="round" aria-label="Zurück" onClick={() => go(back)}><Icon name="back" /></button><h1>{session.label}</h1><span /></header>
       {run.startedAt ? (
         <>
           <Running {...{ segments, run, setRun, now, beeper, finish }} catalog={store.get('exercises')} />

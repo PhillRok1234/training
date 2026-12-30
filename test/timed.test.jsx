@@ -41,7 +41,7 @@ test('Dehnen bis zum Ende', async () => {
   await userEvent.click(btn('Fertig, eintragen'));
   expect(store.get('sessions').find((s) => s.id === '2027-01-04-stretch').status).toBe('done');
 });
-test('unbekannte Einheit führt zum Tag', () => {
+test('unbekannte Einheit führt zum Start', () => {
   open('#/einheit/gibtsnicht', { now });
-  expect(screen.getByRole('heading', { name: 'Mo 4. Januar' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Hallo' })).toBeTruthy();
 });

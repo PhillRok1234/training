@@ -25,6 +25,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/002_stufe2.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/003_stufe3.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/004_supplements.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/005_konten.sql', 'utf8'));
   await db.exec(`insert into exercises(id, name, kind) values ('pushup', 'Liegestütz', 'reps');
     insert into settings(id, user_id) values ('settings-a', '${A}');
     insert into sessions(id, user_id, date, kind) values ('s1', '${A}', '2027-01-05', 'strength_a');
@@ -88,4 +89,21 @@ test('Whoop-Token: nur einer darf erneuern, nach Ablauf der Sperre der nächste'
   await db.exec("update whoop_tokens set locked_until = now() - interval '1 second'");
   expect(await claim('service_role')).toBe(true);
   await expect(claim('authenticated')).rejects.toThrow(/permission denied/);
+});
+
+// So schreibt die App: ohne Kontonamen, die Datenbank ergänzt ihn und ersetzt nur die eigene Zeile.
+const save = (uid, status) => as('authenticated', uid, (tx) => tx.query(`insert into sessions(id, date, kind, status) values ('2027-01-05-strength_a', '2027-01-05', 'strength_a', '${status}')
+  on conflict (user_id, id) do update set status = excluded.status`));
+const status = async (uid) => (await as('authenticated', uid, (tx) => tx.query(`select status from sessions where id = '2027-01-05-strength_a'`))).rows;
+test('zwei Konten mit gleich benannten Einheiten stören sich nicht', async () => {
+  await save(A, 'planned');
+  await save(B, 'planned');
+  await save(B, 'done');
+  expect([await status(A), await status(B)]).toEqual([[{ status: 'planned' }], [{ status: 'done' }]]);
+});
+test('ein Satz kann nicht an der Einheit eines anderen hängen', () =>
+  expect(as('authenticated', B, (tx) => tx.query(`insert into sets(id, session_id, exercise_name, set_no, kind) values ('x9', 's1', 'x', 1, 'work')`))).rejects.toThrow(/foreign key/));
+test('Whoop-Tage zweier Konten mit demselben Datum', async () => {
+  for (const uid of [A, B]) await as('service_role', null, (tx) => tx.query(`insert into whoop_days(id, user_id, date, recovery) values ('2027-01-06', '${uid}', '2027-01-06', 60)`));
+  expect((await as('authenticated', B, (tx) => tx.query('select recovery from whoop_days'))).rows).toEqual([{ recovery: 60 }]);
 });

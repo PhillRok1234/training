@@ -11,6 +11,8 @@ export function createStore({ remote, storage }) {
   let version = 0;
   let loading = null;
   let touched = null; // während des Ladens geänderte Zeilen
+  let turn = 0; // zählt Kontowechsel, damit spätes Laden nicht beim Falschen landet
+  const parked = (owner) => `${KEY}.${owner}`;
 
   const save = () => {
     try { storage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error('Gerätespeicher', e.message); }
@@ -25,7 +27,8 @@ export function createStore({ remote, storage }) {
       const job = state.queue.find((j) => !refused.has(j));
       if (!job) return;
       try {
-        await remote.upsert(job.table, job.row);
+        // Mit Kontonamen lehnt die Datenbank alles ab, was unter einer fremden Anmeldung ankäme.
+        await remote.upsert(job.table, state.owner ? { ...job.row, userId: state.owner } : job.row);
         state = { ...state, queue: state.queue.filter((j) => j !== job) };
         save();
       } catch (e) {
@@ -36,6 +39,7 @@ export function createStore({ remote, storage }) {
     }
   }
 
+  const forget = () => { turn++; loading = null; touched = null; };
   const all = (table) => state.tables[table] ?? [];
   /** Neuere Fassung ersetzt die wartende an derselben Stelle: Eine Einheit muss vor ihren Sätzen ankommen. */
   const enqueue = (queue, job) => {
@@ -54,6 +58,21 @@ export function createStore({ remote, storage }) {
       save();
     },
     pending: () => state.queue.length,
+    /** Wurde der Bestand dieses Kontos schon einmal vollständig geholt? */
+    loaded: () => !!state.loaded,
+    /** Bestand dem angemeldeten Konto zuordnen. Wartende Einträge eines anderen Kontos bleiben für dieses liegen. */
+    claim(owner) {
+      if (state.owner === owner) return;
+      if (state.owner) {
+        if (state.queue.length) storage.setItem(parked(state.owner), JSON.stringify(state));
+        state = empty();
+      }
+      try { state = JSON.parse(storage.getItem(parked(owner))) ?? state; } catch { /* unlesbar: weglassen */ }
+      storage.removeItem(parked(owner));
+      state = { ...state, owner };
+      forget();
+      save();
+    },
     version: () => version,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     async put(table, row) {
@@ -73,22 +92,28 @@ export function createStore({ remote, storage }) {
     },
     /** Gleichzeitige Aufrufe teilen sich einen Ladevorgang, sonst überschreibt der ältere Stand den neueren. */
     load() {
-      loading ??= api.fetchFresh().finally(() => { loading = null; });
+      if (!loading) {
+        const mine = api.fetchFresh().finally(() => { if (loading === mine) loading = null; });
+        loading = mine;
+      }
       return loading;
     },
     async fetchFresh() {
+      const started = turn;
       await api.flush();
+      if (turn !== started) return false;
       const mine = (touched = []);
       try {
         const fresh = await Promise.all(TABLES.map((t) => remote.fetchAll(t)));
+        if (turn !== started) return false;
         const tables = Object.fromEntries(TABLES.map((t, i) => [t, fresh[i]]));
         for (const { table, row } of [...state.queue, ...mine]) tables[table] = merge(tables[table], row);
-        state = { ...state, tables };
+        state = { ...state, tables, loaded: true };
         save();
         return true;
       } catch { return false; } finally { if (touched === mine) touched = null; }
     },
-    clear() { state = empty(); storage.removeItem(KEY); version++; listeners.forEach((fn) => fn()); },
+    clear() { state = empty(); forget(); storage.removeItem(KEY); version++; listeners.forEach((fn) => fn()); },
   };
   return api;
 }

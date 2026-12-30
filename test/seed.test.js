@@ -8,10 +8,10 @@ import { buildPlan } from '../src/logic/schedule.js';
 
 const fresh = async (users) => {
   const db = new PGlite();
-  await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, created_at timestamptz not null default clock_timestamp());
     create function auth.uid() returns uuid language sql as $$ select null::uuid $$;`);
-  for (const u of users) await db.query('insert into auth.users values ($1)', [u]);
-  await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
+  for (const u of users) await db.query('insert into auth.users(id) values ($1)', [u]);
+  for (const file of ['schema.sql', 'migrations/002_stufe2.sql', 'migrations/003_stufe3.sql', 'migrations/004_supplements.sql', 'migrations/005_konten.sql']) await db.exec(readFileSync(`supabase/${file}`, 'utf8'));
   return db;
 };
 const U = '00000000-0000-0000-0000-00000000000a';
@@ -29,8 +29,13 @@ test('Startdaten: vollständig, zweimal einspielbar, Fortschritt bleibt', async 
   const press = rows.find((e) => e.id === 'leg_press');
   expect(press).toMatchObject(catalog.find((e) => e.id === 'leg_press'));
 });
-test('ohne genau ein Konto bricht das Einspielen ab', async () => {
-  await expect((await fresh([])).exec(seedSql())).rejects.toThrow(/genau ein Konto/);
+test('ohne Konto bricht das Einspielen ab', async () => {
+  await expect((await fresh([])).exec(seedSql())).rejects.toThrow(/kein Konto/);
+});
+test('bei mehreren Konten bekommt nur das älteste den Plan', async () => {
+  const db = await fresh([U, U.replace(/a$/, 'b')]);
+  await db.exec(seedSql());
+  expect((await db.query('select distinct user_id from sessions')).rows).toEqual([{ user_id: U }]);
 });
 test('Umwandlung hin und zurück', () => {
   const row = { id: 'x', sessionId: 's', weightKg: 12.5, backPain: true };

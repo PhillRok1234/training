@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import Activities from '../components/Activities.jsx';
+import Icon from '../components/Icon.jsx';
+import Tabs from '../components/Tabs.jsx';
 import ExerciseCard from '../components/ExerciseCard.jsx';
 import Logged from '../components/Logged.jsx';
 import Meals from '../components/Meals.jsx';
@@ -49,6 +51,8 @@ function Move({ session, store, close }) {
   );
 }
 
+const workDone = (e, mine) => mine.filter((s) => s.kind === 'work' && (s.reps ?? s.seconds) != null && (s.exerciseId ?? s.exerciseName) === (e.id ?? e.name)).length;
+
 function Session({ session, store, gates, now }) {
   const [moving, setMoving] = useState(false);
   const strength = isStrength(session.kind);
@@ -58,9 +62,7 @@ function Session({ session, store, gates, now }) {
   const save = (change) => store.put('sessions', { ...session, ...change });
   return (
     <section className={done ? 'done' : ''}>
-      <div className="head"><h2>{session.label}</h2>
-        {done ? <span>erledigt</span> : <a className="go" href={`#/einheit/${session.id}`}>{mine.length ? 'Weiter' : 'Start'}</a>}
-      </div>
+      <div className="head"><h2>{session.label}</h2>{done && <span>erledigt</span>}</div>
       {!strength && <p>{about(session)}</p>}
       {strength && !done && (
         <>
@@ -71,11 +73,12 @@ function Session({ session, store, gates, now }) {
             ))}
           </div>
           {sessionExercises(session, gates, store.get('exercises')).map((e, i) => (
-            <ExerciseCard key={`${i}${e.id}`} exercise={e} sets={e.sets} target={targetFor(e, sets, session.id, { hold: session.adjust === 'all' })} />
+            <ExerciseCard key={`${i}${e.id}`} no={i + 1} done={workDone(e, mine) >= e.sets} exercise={e} sets={e.sets} target={targetFor(e, sets, session.id, { hold: session.adjust === 'all' })} />
           ))}
         </>
       )}
       <Logged store={store} sets={mine} />
+      {!done && !moving && <a className="go wide" href={`#/einheit/${session.id}`}><Icon name="play" />{mine.length ? 'Weiter' : 'Start'}</a>}
       {moving ? <Move session={session} store={store} close={() => setMoving(false)} /> : (
         <div className="row">
           {!done && <button onClick={() => setMoving(true)}>Verschieben</button>}
@@ -88,7 +91,7 @@ function Session({ session, store, gates, now }) {
   );
 }
 
-export default function Day({ store, date, today, now, go, ai }) {
+export default function Day({ store, date, today, now, go, ai, tab = 'training', action }) {
   const all = store.get('sessions');
   const list = all.filter((s) => s.date === date && s.status !== 'skipped').sort(byOrder);
   const settings = store.get('settings')[0] ?? {};
@@ -98,26 +101,37 @@ export default function Day({ store, date, today, now, go, ai }) {
     for (let n = 2; all.some((s) => s.id === id); n++) id = `${date}-stretch-${n}`;
     store.put('sessions', { id, date, kind: 'stretch', label: LABELS.stretch, place: 'home', status: 'planned', optional: true });
   };
+  const base = `#/tag/${date}`;
+  const at = (day) => `#/tag/${day}${tab === 'training' ? '' : `/${tab}`}`;
+  const settled = () => { if (action) go(`${base}/${tab}`); };
   return (
     <main>
       <header className="bar">
-        <button aria-label="Voriger Tag" onClick={() => go(`#/tag/${addDays(date, -1)}`)}>‹</button>
+        <button className="round" aria-label="Voriger Tag" onClick={() => go(at(addDays(date, -1)))}><Icon name="back" /></button>
         <h1>{longDay(date)}</h1>
-        <button aria-label="Nächster Tag" onClick={() => go(`#/tag/${addDays(date, 1)}`)}>›</button>
+        <button className="round" aria-label="Nächster Tag" onClick={() => go(at(addDays(date, 1)))}><Icon name="next" /></button>
       </header>
-      <Suggestions store={store} today={today} date={date} />
-      {!list.length && (
-        <section>
-          <p>{date === today ? 'Heute ist nichts geplant.' : 'An diesem Tag ist nichts geplant.'}</p>
-          {next && <a className="next" href={`#/tag/${next.date}`}>Als Nächstes: {next.label} am {dayMonth(next.date)}</a>}
-        </section>
-      )}
-      {list.map((s) => <Session key={s.id} session={s} store={store} gates={{ backOk: !!settings.backOk }} now={now} />)}
-      {!list.some((s) => s.kind === 'stretch') && <button className="wide" onClick={addStretch}>Dehnen ergänzen</button>}
-      <Activities store={store} date={date} now={now} ai={ai} />
-      <Meals store={store} date={date} settings={settings} now={now} ai={ai} />
-      <Supplements store={store} date={date} settings={settings}
-        missing={date === today ? missingProtein(store.get('meals'), settings, date) : null} />
+      <Tabs label="Bereich" current={tab === 'training' ? base : `${base}/${tab}`}
+        items={[[base, 'Training'], [`${base}/essen`, 'Essen'], [`${base}/supplements`, 'Supplements']]} />
+      {tab === 'essen' ? <Meals store={store} date={date} settings={settings} now={now} ai={ai} action={action} onSettled={settled} />
+        : tab === 'supplements' ? (
+          <Supplements store={store} date={date} settings={settings}
+            missing={date === today ? missingProtein(store.get('meals'), settings, date) : null} />
+        ) : (
+          <>
+            {/* Kommt man über den Plus-Knopf, zählt nur das Formular. */}
+            {!action && <Suggestions store={store} today={today} date={date} />}
+            {!action && !list.length && (
+              <section>
+                <p>{date === today ? 'Heute ist nichts geplant.' : 'An diesem Tag ist nichts geplant.'}</p>
+                {next && <a className="next" href={`#/tag/${next.date}`}>Als Nächstes: {next.label} am {dayMonth(next.date)}</a>}
+              </section>
+            )}
+            {!action && list.map((s) => <Session key={s.id} session={s} store={store} gates={{ backOk: !!settings.backOk }} now={now} />)}
+            {!action && !list.some((s) => s.kind === 'stretch') && <button className="wide" onClick={addStretch}>Dehnen ergänzen</button>}
+            <Activities store={store} date={date} now={now} ai={ai} action={action} onSettled={settled} />
+          </>
+        )}
     </main>
   );
 }

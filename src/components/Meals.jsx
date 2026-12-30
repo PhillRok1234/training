@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Capture from './Capture.jsx';
+import Ring from './Ring.jsx';
 import { newId } from '../lib/id.js';
 import { bonusOf } from '../logic/activity.js';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
@@ -83,24 +84,35 @@ export function Intake({ meals, settings, date, short, bonus = 0 }) {
   if (!goal) {
     const missing = [['heightCm', 'Größe'], ['weightKg', 'Gewicht'], ['birthYear', 'Geburtsjahr'], ['sex', 'Rechenformel']].filter(([key]) => !settings[key]).map(([, name]) => name);
     return (
-      <>
+      <div className={short ? '' : 'card'}>
         <p>Bisher {Math.round(total.kcal)} kcal und {formatNumber(total.proteinG)} g Eiweiß</p>
         <p><a href="#/einstellungen">{`Für dein Tagesziel fehlt noch: ${missing.join(', ')}`}</a></p>
-      </>
+      </div>
     );
   }
+  if (short) return <Bar name="Eiweiß" value={total.proteinG} target={goal.proteinG} unit="g" />;
+  const eaten = Math.round(total.proteinG);
+  const open = Math.max(0, goal.proteinG - eaten);
   return (
     <>
-      <Bar name="Eiweiß" value={total.proteinG} target={goal.proteinG} unit="g" />
-      <Bar name="Kalorien" value={total.kcal} target={goal.kcal} unit="kcal" />
-      {bonus > 0 && <p>Darin {bonus} kcal für Sport.</p>}
-      {!short && <Bar small name="Kohlenhydrate" value={total.carbsG} target={goal.carbsG} unit="g" />}
-      {!short && <Bar small name="Fett" value={total.fatG} target={goal.fatG} unit="g" />}
+      <section className="hero protein">
+        <Ring size={124} width={12} part={goal.proteinG ? total.proteinG / goal.proteinG : 0}
+          role="progressbar" aria-label="Eiweiß" aria-valuemin={0} aria-valuemax={goal.proteinG} aria-valuenow={eaten}><b>{eaten} g</b></Ring>
+        <div><h2>{open ? `Noch ${open} g Eiweiß` : 'Eiweißziel erreicht'}</h2><p>{eaten} von {goal.proteinG} g</p></div>
+      </section>
+      <section>
+        <div className="three">
+          <Bar small name="Kalorien" value={total.kcal} target={goal.kcal} unit="kcal" />
+          <Bar small name="Kohlenhydrate" value={total.carbsG} target={goal.carbsG} unit="g" />
+          <Bar small name="Fett" value={total.fatG} target={goal.fatG} unit="g" />
+        </div>
+        {bonus > 0 && <p>Darin {bonus} kcal für Sport.</p>}
+      </section>
     </>
   );
 }
 
-export default function Meals({ store, date, settings, now, ai }) {
+export default function Meals({ store, date, settings, now, ai, action, onSettled = () => {} }) {
   const [capturing, setCapturing] = useState(false);
   const [draft, setDraft] = useState(null); // Mahlzeit, noch nicht gespeichert
   const [removed, setRemoved] = useState(null);
@@ -109,6 +121,12 @@ export default function Meals({ store, date, settings, now, ai }) {
 
   const fresh = (part) => ({ id: newId(`${date}-meal`), date, eatenAt: now().toISOString(), deleted: false, ...part });
   const open = (meal) => { setCapturing(false); setRemoved(null); setDraft(meal); };
+  const byHand = () => open(fresh({ title: '', items: [EMPTY], source: 'text' }));
+  useEffect(() => {
+    if (action === 'neu') { setDraft(null); setRemoved(null); setCapturing(true); }
+    if (action === 'hand') byHand();
+    if (action) window.scrollTo?.(0, 0);
+  }, [action]);
   const last = useRef({});
   /** Der zweite Tipp eines Doppeltippens trifft den neu gezeichneten Knopf, deshalb zählt die Zeit. */
   const repeat = (m) => {
@@ -117,13 +135,18 @@ export default function Meals({ store, date, settings, now, ai }) {
     last.current = { title: m.title, at };
     put(fresh({ title: m.title, items: m.items, kcal: m.kcal, proteinG: m.proteinG, carbsG: m.carbsG, fatG: m.fatG, source: 'repeat' }));
   };
-  const put = (meal) => { store.put('meals', meal); setDraft(null); };
+  const discard = () => { setDraft(null); onSettled(); };
+  const put = (meal) => { store.put('meals', meal); discard(); };
 
+  // Beim Eintragen zählt nur das Formular, sonst steht es unter dem Bildschirmrand.
+  const busy = capturing || !!draft;
   return (
+    <>
+      {!busy && <Intake meals={meals} settings={settings} date={date} bonus={bonusOf(store, date)} />}
     <section>
-      <h2>Essen</h2>
-      <Intake meals={meals} settings={settings} date={date} bonus={bonusOf(store, date)} />
-      {list.map((m) => (
+      <h2>{busy ? 'Essen eintragen' : 'Gegessen'}</h2>
+      {!list.length && !busy && <p>Noch nichts eingetragen.</p>}
+      {!busy && list.map((m) => (
         <div key={m.id} className="meal">
           <p>{m.title}<small>{Math.round(m.kcal)} kcal, {formatNumber(m.proteinG)} g Eiweiß</small></p>
           <button className="plain" aria-label={`${m.title} ändern`} onClick={() => open(m)}>Ändern</button>
@@ -131,22 +154,23 @@ export default function Meals({ store, date, settings, now, ai }) {
         </div>
       ))}
       {removed && <div className="head"><p>{removed.title} ist gelöscht</p><button onClick={() => { store.put('meals', removed); setRemoved(null); }}>Rückgängig</button></div>}
-      {draft && <Review key={draft.id} meal={draft} onSave={(part) => put({ ...draft, ...part })} onClose={() => setDraft(null)} />}
+      {draft && <Review key={draft.id} meal={draft} onSave={(part) => put({ ...draft, ...part })} onClose={discard} />}
       {capturing && (
-        <Capture mode="meal" label="Was hast du gegessen?" ai={ai} onClose={() => setCapturing(false)}
+        <Capture mode="meal" label="Was hast du gegessen?" ai={ai} onClose={() => { setCapturing(false); onSettled(); }}
           onResult={({ title, items }, source) => open(fresh({ title, items, source }))} />
       )}
-      {!draft && (
+      {!busy && (
         <>
-          {!capturing && <button className="go gap" onClick={() => { setRemoved(null); setCapturing(true); }}>Essen eintragen</button>}
+          <button className="go" onClick={() => { setRemoved(null); setCapturing(true); }}>Essen eintragen</button>
           <div className="row">
-            <button onClick={() => open(fresh({ title: '', items: [EMPTY], source: 'text' }))}>Von Hand</button>
-            {!capturing && frequent(meals).map((m) => (
+            <button onClick={byHand}>Von Hand</button>
+            {frequent(meals).map((m) => (
               <button key={m.id} onClick={() => repeat(m)}>Nochmal: {m.title}</button>
             ))}
           </div>
         </>
       )}
     </section>
+    </>
   );
 }

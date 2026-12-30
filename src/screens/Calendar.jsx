@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
-import { addMonths, dayMonth, monthCells, monthTitle } from '../logic/dates.js';
+import Icon from '../components/Icon.jsx';
+import { addDays } from '../logic/schedule.js';
+import { addMonths, dayMonth, monthCells, monthTitle, weekday } from '../logic/dates.js';
 import { byOrder } from './Day.jsx';
 
-export default function Calendar({ store, today, start, go }) {
+export default function Calendar({ store, today, start }) {
   const [month, setMonth] = useState((start ?? today).slice(0, 7));
   const sessions = store.get('sessions').filter((s) => s.status !== 'skipped');
   return (
     <main>
       <header className="bar">
-        <button aria-label="Voriger Monat" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <button className="round" aria-label="Voriger Monat" onClick={() => setMonth(addMonths(month, -1))}><Icon name="back" /></button>
         <h1>{monthTitle(month)}</h1>
-        <button aria-label="Nächster Monat" onClick={() => setMonth(addMonths(month, 1))}>›</button>
+        <button className="round" aria-label="Nächster Monat" onClick={() => setMonth(addMonths(month, 1))}><Icon name="next" /></button>
       </header>
-      <div className="grid">
+      <section className="month"><div className="grid">
         {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <b key={d}>{d}</b>)}
         {monthCells(month).map((day, i) => {
           if (!day) return <span key={`leer${i}`} />;
@@ -22,15 +24,20 @@ export default function Calendar({ store, today, start, go }) {
           const label = [dayMonth(day), ...(list.length ? list.map((s) => s.label) : ['frei']), state].filter(Boolean).join(', ');
           return (
             <a key={day} href={`#/tag/${day}`} aria-label={label} aria-current={day === today ? 'date' : undefined}
-              className={state === 'erledigt' ? 'done' : ''}>
+              className={state === 'erledigt' ? 'done' : list.length ? '' : 'free'}>
               {Number(day.slice(8))}
-              <i>{list.map((s) => <em key={s.id} className={`${s.kind.split('_')[0]}${s.status === 'done' ? ' ok' : ''}`} />)}</i>
+              <i>{state === 'erledigt' ? <Icon name="check" size={13} /> : list.map((s) => <em key={s.id} className={`${s.kind.split('_')[0]}${s.status === 'done' ? ' ok' : ''}`} />)}</i>
             </a>
           );
         })}
-      </div>
-      <p className="legend"><em className="strength" /> Kraft <em className="intervals" /> Intervalle <em className="easy" /> Locker <em className="core" /> Rücken <em className="stretch" /> Dehnen</p>
-      <button className="wide" onClick={() => go('#/einstellungen')}>Einstellungen</button>
+      </div></section>
+      <p className="legend">{[['strength', 'Kraft'], ['intervals', 'Intervalle'], ['easy', 'Locker'], ['core', 'Rücken'], ['stretch', 'Dehnen']]
+        .filter(([kind]) => kind !== 'core' || sessions.some((s) => s.kind === 'core')).map(([kind, name]) => <span key={kind}><em className={kind} />{name}</span>)}</p>
+      {[['Heute', today], ['Morgen', addDays(today, 1)]].map(([name, day]) => (
+        <a key={name} className="card link" href={`#/tag/${day}`}>
+          <span><small>{name}, {weekday(day)}</small><b>{sessions.filter((s) => s.date === day).sort(byOrder).map((s) => s.label).join(', ') || 'frei'}</b></span><Icon name="next" />
+        </a>
+      ))}
     </main>
   );
 }

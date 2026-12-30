@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ActivityForm from './ActivityForm.jsx';
 import Capture from './Capture.jsx';
 import { countSets, setsSaved } from './Logged.jsx';
@@ -11,7 +11,9 @@ export const describeActivity = (a) => (a.kind === 'sauna'
   ? !a.rounds ? `${a.minutes} Min.` : `${a.rounds} ${a.rounds === 1 ? 'Gang' : 'Gänge'} je ${a.minutes} Min.${a.tempC ? `, ${a.tempC} Grad` : ''}`
   : [`${a.minutes} Min.`, LEVEL[a.intensity], a.hardMinutes ? `davon ${a.hardMinutes} Min. hart` : '', a.source === 'whoop' ? 'aus Whoop' : ''].filter(Boolean).join(', '));
 
-export default function Activities({ store, date, now, ai }) {
+const OPENS = { einheit: 'speak', sport: 'form' };
+
+export default function Activities({ store, date, now, ai, action, onSettled = () => {} }) {
   const [mode, setMode] = useState(null); // 'speak' | 'form'
   const [entries, setEntries] = useState(null);
   const [removed, setRemoved] = useState(null); // { text, back }
@@ -19,7 +21,23 @@ export default function Activities({ store, date, now, ai }) {
   const [count, setCount] = useState(0);
   const list = activitiesOf(store).filter((a) => a.date === date);
   const start = (next) => { setMode(next); setRemoved(null); setDrink(false); setCount(0); };
-  const finish = (saved) => { setMode(null); setEntries(null); setDrink(saved.some((e) => e.type === 'sauna')); setCount(countSets(saved)); };
+  const box = useRef(null);
+  useEffect(() => {
+    if (!OPENS[action]) return;
+    setEntries(null);
+    start(OPENS[action]);
+    window.scrollTo?.(0, 0);
+  }, [action]);
+  const close = () => { setMode(null); onSettled(); };
+  const finish = (saved) => {
+    // Danach steht der Tag wieder über den Aktivitäten, die Bestätigung soll sichtbar bleiben.
+    if (action) setTimeout(() => box.current?.scrollIntoView?.({ block: 'center' }));
+    onSettled();
+    setMode(null);
+    setEntries(null);
+    setDrink(saved.some((e) => e.type === 'sauna'));
+    setCount(countSets(saved));
+  };
 
   // Nur die eigene Zeile zurückschreiben, nicht die aus Whoop ergänzten Werte.
   const remove = (id) => {
@@ -35,7 +53,7 @@ export default function Activities({ store, date, now, ai }) {
   };
 
   return (
-    <section>
+    <section ref={box}>
       <h2>Aktivitäten</h2>
       {list.map((a) => (
         <div key={a.id} className="meal">
@@ -49,8 +67,8 @@ export default function Activities({ store, date, now, ai }) {
       {count > 0 && <p role="status">{setsSaved(count)}</p>}
       {drink && <p role="status">Trink jetzt mindestens einen halben Liter Wasser.</p>}
       {entries ? <LogReview entries={entries} store={store} date={date} now={now} onSaved={finish} onClose={() => finish([])} />
-        : mode === 'speak' ? <Capture mode="log" label="Was hast du gemacht?" ai={ai} extra={{ exercises: exerciseList(store.get('exercises')) }} onResult={(r) => setEntries(r.entries)} onClose={() => setMode(null)} />
-          : mode === 'form' ? <ActivityForm onSave={(entry) => { store.put('activities', toActivity(entry, date)); finish([entry]); }} onClose={() => setMode(null)} />
+        : mode === 'speak' ? <Capture mode="log" label="Was hast du gemacht?" ai={ai} extra={{ exercises: exerciseList(store.get('exercises')) }} onResult={(r) => setEntries(r.entries)} onClose={close} />
+          : mode === 'form' ? <ActivityForm onSave={(entry) => { store.put('activities', toActivity(entry, date)); finish([entry]); }} onClose={close} />
             : (
               <div className="row">
                 <button onClick={() => start('speak')}>Einheit einsprechen</button>
