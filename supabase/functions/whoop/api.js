@@ -6,7 +6,10 @@ const MAX_PAGES = 20;
 const fail = (what, status, more) => Object.assign(new Error(`${what} ${status}`), { status, ...more });
 
 /** Whoop-Schnittstelle. Fehlertexte enthalten nur Stelle und Status, nie Schlüssel oder Antworten. */
-export function createWhoopApi({ fetch, clientId, clientSecret, redirectUri }) {
+export function createWhoopApi({ fetch, clientId: rawId, clientSecret: rawSecret, redirectUri }) {
+  // Beim Einfügen der Schlüssel kommt leicht ein unsichtbarer Zeilenumbruch mit.
+  const clientId = rawId?.trim();
+  const clientSecret = rawSecret?.trim();
   async function token(params) {
     const r = await fetch(`${AUTH}/token`, {
       method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },

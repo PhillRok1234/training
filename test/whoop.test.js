@@ -290,3 +290,13 @@ describe('App-Seite', () => {
     await expect(createWhoop(client({ data: null, error: { context: new Error('netz') } })).sync()).rejects.toMatchObject({ code: 'offline' });
   });
 });
+
+test('Zeilenumbruch und Leerzeichen an eingefügten Schlüsseln stören nicht', async () => {
+  const fetch = vi.fn(async () => Response.json({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }));
+  const api = createWhoopApi({ fetch, clientId: 'cid\n', clientSecret: ' geheim\r\n', redirectUri: 'https://x/whoop' });
+  expect(new URL(api.authUrl('s')).searchParams.get('client_id')).toBe('cid');
+  await api.exchange('code');
+  const sent = new URLSearchParams(fetch.mock.calls[0][1].body);
+  expect([sent.get('client_id'), sent.get('client_secret')]).toEqual(['cid', 'geheim']);
+  expect(createWhoopApi({ fetch, clientId: '\n', clientSecret: 'x', redirectUri: '' }).ready).toBe(false);
+});
