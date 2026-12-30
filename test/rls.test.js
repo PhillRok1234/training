@@ -24,6 +24,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/002_stufe2.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/003_stufe3.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/004_supplements.sql', 'utf8'));
   await db.exec(`insert into exercises(id, name, kind) values ('pushup', 'Liegestütz', 'reps');
     insert into settings(id, user_id) values ('settings-a', '${A}');
     insert into sessions(id, user_id, date, kind) values ('s1', '${A}', '2027-01-05', 'strength_a');

@@ -38,6 +38,10 @@ export default function Settings({ store, go, onLogout, year, whoop, result }) {
           <span>Schwere Beinübungen<small>Beinpresse, Hip Thrust und Split Squat mit Gewicht. Im Zweifel vorher ärztlich abklären.</small></span></label>
         <label className="check"><input type="checkbox" checked={!!row.creatineOk} onChange={(e) => save({ creatineOk: e.target.checked })} />
           <span>Kreatin<small>Im Zweifel vorher ärztlich abklären.</small></span></label>
+        <label className="check"><input type="checkbox" checked={!!row.magnesiumOk} onChange={(e) => save({ magnesiumOk: e.target.checked })} />
+          <span>Magnesium<small>Erst freigeben, wenn die Nierenwerte im Bluttest in Ordnung sind.</small></span></label>
+        <label className="check"><input type="checkbox" checked={!!row.vitaminDOk} onChange={(e) => save({ vitaminDOk: e.target.checked })} />
+          <span>Vitamin D<small>Erst freigeben, wenn der Bluttest einen Bedarf zeigt.</small></span></label>
       </section>
       <section>
         <h2>Körper</h2>

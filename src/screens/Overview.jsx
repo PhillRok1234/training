@@ -61,7 +61,7 @@ export default function Overview({ store, today }) {
         <Intake short meals={data.meals} settings={settings} date={today} bonus={bonusOf(store, today)} />
         <a className="next" href={`#/tag/${today}`}>Essen eintragen</a>
       </section>
-      <Supplements store={store} date={today} creatineOk={!!settings.creatineOk} missing={missingProtein(data.meals, settings, today)} />
+      <Supplements store={store} date={today} settings={settings} missing={missingProtein(data.meals, settings, today)} />
       <Whoop day={store.get('whoopDays').find((d) => d.date === today)} />
       <section>
         <h2>Diese Woche</h2>

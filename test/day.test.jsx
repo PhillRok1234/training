@@ -31,7 +31,7 @@ test('Beinpresse erst nach Freigabe', () => {
 });
 test('Kreatin gesperrt, nach Freigabe abhakbar', async () => {
   open('#/tag/2027-01-05');
-  expect(screen.getByText('Erst nach Freigabe in den Einstellungen')).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: /Kreatin.*Erst nach Freigabe in den Einstellungen/ })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: /Kreatin/ }).disabled).toBe(true);
   cleanup();
   const { store } = open('#/tag/2027-01-05', { store: makeStore({ settings: { creatineOk: true } }) });
@@ -39,6 +39,29 @@ test('Kreatin gesperrt, nach Freigabe abhakbar', async () => {
   expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-creatine', date: '2027-01-05', item: 'creatine', taken: true }]);
   await userEvent.click(screen.getByRole('checkbox', { name: /Kreatin/ }));
   expect(store.get('supplementLog')[0].taken).toBe(false);
+});
+test('Omega-3 ist sofort abhakbar', async () => {
+  const { store } = open('#/tag/2027-01-05');
+  await userEvent.click(screen.getByRole('checkbox', { name: /Omega-3/ }));
+  expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-omega3', date: '2027-01-05', item: 'omega3', taken: true }]);
+});
+test.each([[/Magnesium/, 'magnesiumOk', 'magnesium'], [/Vitamin D/, 'vitaminDOk', 'vitaminD']])('%s gesperrt bis zur Freigabe nach dem Bluttest', async (name, key, item) => {
+  open('#/tag/2027-01-05');
+  expect(screen.getByRole('checkbox', { name }).disabled).toBe(true);
+  expect(screen.getByRole('checkbox', { name }).closest('label').textContent).toContain('Erst nach dem Bluttest');
+  cleanup();
+  open('#/einstellungen');
+  await userEvent.click(screen.getByRole('checkbox', { name }));
+  cleanup();
+  const { store } = open('#/tag/2027-01-05', { store: makeStore({ settings: { [key]: true } }) });
+  await userEvent.click(screen.getByRole('checkbox', { name }));
+  expect(store.get('supplementLog')[0]).toMatchObject({ item, taken: true });
+});
+test('Freigabe in den Einstellungen wird gespeichert', async () => {
+  const { store } = open('#/einstellungen');
+  await userEvent.click(screen.getByRole('checkbox', { name: /Magnesium/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /Vitamin D/ }));
+  expect(store.get('settings')[0]).toMatchObject({ magnesiumOk: true, vitaminDOk: true, creatineOk: false });
 });
 test('Verschieben warnt vor zwei Krafttagen', async () => {
   const { store } = open('#/tag/2027-01-05');

@@ -116,7 +116,7 @@ export default function Day({ store, date, today, now, go, ai }) {
       {!list.some((s) => s.kind === 'stretch') && <button className="wide" onClick={addStretch}>Dehnen ergänzen</button>}
       <Activities store={store} date={date} now={now} ai={ai} />
       <Meals store={store} date={date} settings={settings} now={now} ai={ai} />
-      <Supplements store={store} date={date} creatineOk={!!settings.creatineOk}
+      <Supplements store={store} date={date} settings={settings}
         missing={date === today ? missingProtein(store.get('meals'), settings, date) : null} />
     </main>
   );
