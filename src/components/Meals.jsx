@@ -81,10 +81,11 @@ export function Intake({ meals, settings, date, short, bonus = 0 }) {
   const goal = targets(settings, Number(date.slice(0, 4)), bonus);
   const total = dayTotals(meals, date);
   if (!goal) {
+    const missing = [['heightCm', 'Größe'], ['weightKg', 'Gewicht'], ['birthYear', 'Geburtsjahr'], ['sex', 'Rechenformel']].filter(([key]) => !settings[key]).map(([, name]) => name);
     return (
       <>
         <p>Bisher {Math.round(total.kcal)} kcal und {formatNumber(total.proteinG)} g Eiweiß</p>
-        <p><a href="#/einstellungen">Trag Größe, Gewicht und Geburtsjahr ein, dann rechne ich dein Tagesziel aus.</a></p>
+        <p><a href="#/einstellungen">{`Für dein Tagesziel fehlt noch: ${missing.join(', ')}`}</a></p>
       </>
     );
   }

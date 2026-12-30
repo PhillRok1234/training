@@ -166,7 +166,11 @@ test('gespeicherte Mahlzeit ändern behält die Zeile', async () => {
 test('ohne Körperangaben Hinweis statt Balken', () => {
   open(DAY);
   expect(screen.queryByRole('progressbar')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Trag Größe, Gewicht und Geburtsjahr ein, dann rechne ich dein Tagesziel aus.' }).getAttribute('href')).toBe('#/einstellungen');
+  expect(screen.getByRole('link', { name: 'Für dein Tagesziel fehlt noch: Größe, Gewicht, Geburtsjahr, Rechenformel' }).getAttribute('href')).toBe('#/einstellungen');
+});
+test('Hinweis nennt nur, was wirklich fehlt', () => {
+  open(DAY, { store: makeStore({ settings: { ...body, sex: null } }) });
+  expect(screen.getByRole('link', { name: 'Für dein Tagesziel fehlt noch: Rechenformel' })).toBeTruthy();
 });
 test('Eiweißpulver sagt, was fehlt', () => {
   open(DAY, { store: makeStore({ settings: body, meals: [row({ proteinG: 88 })] }) });
