@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Compare from '../components/Compare.jsx';
 import Tabs from '../components/Tabs.jsx';
 import { activitiesOf } from '../logic/activity.js';
 import { dayMonth } from '../logic/dates.js';
@@ -185,9 +186,9 @@ function Weeks({ data, today }) {
   );
 }
 
-const TABS = [['#/fortschritt', 'Übungen'], ['#/fortschritt/koerper', 'Körper'], ['#/fortschritt/wochen', 'Wochen']];
+const TABS = [['#/fortschritt', 'Übungen'], ['#/fortschritt/koerper', 'Körper'], ['#/fortschritt/wochen', 'Wochen'], ['#/fortschritt/vergleich', 'Vergleich']];
 
-export default function Progress({ store, today, tab }) {
+export default function Progress({ store, today, tab, compare }) {
   const list = exerciseProgress(store.get('sets'), store.get('exercises'));
   const data = { sessions: store.get('sessions'), activities: activitiesOf(store), meals: store.get('meals'), settings: store.get('settings')[0] ?? {} };
   return (
@@ -199,7 +200,7 @@ export default function Progress({ store, today, tab }) {
           <Weekly key={mondayOf(today)} store={store} today={today} />
           <Whoop day={store.get('whoopDays').find((d) => d.date === today)} />
         </>
-      ) : tab === 'wochen' ? <Weeks data={data} today={today} /> : <Exercises list={list} />}
+      ) : tab === 'vergleich' ? <Compare store={store} today={today} compare={compare} /> : tab === 'wochen' ? <Weeks data={data} today={today} /> : <Exercises list={list} />}
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.jsx';
@@ -9,6 +9,7 @@ import { createStore } from './lib/store.js';
 import { createBeeper } from './lib/beeper.js';
 import { createWakeLock } from './lib/wakelock.js';
 import { createAnalyze } from './lib/analyze.js';
+import { createCompare } from './lib/compare.js';
 import { createWhoop } from './lib/whoop.js';
 import { shrink } from './lib/photo.js';
 import { createSpeech } from './lib/speech.js';
@@ -34,6 +35,7 @@ const updateSW = registerSW({ onNeedRefresh: () => showUpdate() });
 function Root() {
   const [signedIn, setSignedIn] = useState(() => !!localStorage.getItem(AUTH_KEY));
   const [uid, setUid] = useState(null);
+  const compare = useMemo(() => (uid ? createCompare(supabase, uid) : null), [uid]);
   const [update, setUpdate] = useState(false);
   useEffect(() => {
     showUpdate = () => setUpdate(true);
@@ -63,7 +65,7 @@ function Root() {
   if (!signedIn) return <Login auth={supabase.auth} />;
   const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); store.clear(); setUid(null); setSignedIn(false); };
   const setPassword = async (password) => (await supabase.auth.updateUser({ password })).error;
-  return <App store={store} now={now} beeper={sound} onLogout={logout} onPassword={setPassword} ai={ai} whoop={whoop} update={update ? () => updateSW(true) : null} />;
+  return <App store={store} now={now} beeper={sound} onLogout={logout} onPassword={setPassword} ai={ai} whoop={whoop} compare={compare} update={update ? () => updateSW(true) : null} />;
 }
 
 createRoot(document.getElementById('root')).render(<Root />);

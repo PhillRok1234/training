@@ -5,13 +5,14 @@ import Progress from './screens/Progress.jsx';
 import Settings from './screens/Settings.jsx';
 import Strength from './screens/Strength.jsx';
 import Timed from './screens/Timed.jsx';
+import { usePublish } from './components/Compare.jsx';
 import Nav from './components/Nav.jsx';
 import Overview from './screens/Overview.jsx';
 import Welcome, { Loading } from './screens/Welcome.jsx';
 import { dayInBerlin, isDay } from './logic/dates.js';
 import { isStrength } from './logic/schedule.js';
 
-export default function App({ store, now, beeper, onLogout, onPassword, update, ai, whoop }) {
+export default function App({ store, now, beeper, onLogout, onPassword, update, ai, whoop, compare }) {
   useSyncExternalStore(store.subscribe, store.version);
   const [hash, setHash] = useState(window.location.hash);
   const [, refresh] = useState(0);
@@ -39,6 +40,7 @@ export default function App({ store, now, beeper, onLogout, onPassword, update, 
     const typing = document.querySelector('main textarea, main input:not([type=checkbox])');
     if (outdated && !typing) go(`#/tag/${today}`);
   }, [outdated, today, go]);
+  usePublish(store, today, compare);
   if (!store.get('settings')[0]) {
     return store.loaded() ? <Welcome store={store} today={today} go={go} /> : <Loading store={store} onLogout={onLogout} />;
   }
@@ -52,7 +54,7 @@ export default function App({ store, now, beeper, onLogout, onPassword, update, 
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
       {outdated && <p role="note" className="outdated">Diese Seite ist nicht mehr heute. <a href={`#/tag/${today}`}>Zu heute</a></p>}
       {route === 'kalender' ? <Calendar store={store} today={today} start={day} go={go} />
-        : route === 'fortschritt' ? <Progress store={store} today={today} tab={arg} />
+        : route === 'fortschritt' ? <Progress store={store} today={today} tab={arg} compare={compare} />
         : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} onPassword={onPassword} whoop={whoop} arg={arg} year={Number(today.slice(0, 4))} />
           : route === 'tag' ? <Day key={`${day}/${tab}`} store={store} date={day} tab={tab} action={action} today={today} now={now} go={go} ai={ai} />
             : <Overview store={store} today={today} />}

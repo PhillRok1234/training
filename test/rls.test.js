@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
-const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log', 'meals', 'activities', 'decisions', 'weekly', 'whoop_days', 'whoop_workouts'];
+const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log', 'meals', 'activities', 'decisions', 'weekly', 'whoop_days', 'whoop_workouts', 'compare_weeks'];
 const READ_ONLY = ['exercises', 'whoop_days', 'whoop_workouts'];
 let db;
 
@@ -26,6 +26,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/003_stufe3.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/004_supplements.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/005_konten.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/006_vergleich.sql', 'utf8'));
   await db.exec(`insert into exercises(id, name, kind) values ('pushup', 'Liegestütz', 'reps');
     insert into settings(id, user_id) values ('settings-a', '${A}');
     insert into sessions(id, user_id, date, kind) values ('s1', '${A}', '2027-01-05', 'strength_a');
@@ -37,6 +38,7 @@ beforeAll(async () => {
     insert into weekly(id, user_id, date, pace) values ('2027-01-04', '${A}', '2027-01-05', 0.5);
     insert into whoop_days(id, user_id, date, recovery) values ('w1', '${A}', '2027-01-05', 50);
     insert into whoop_workouts(id, user_id, date, start_at, end_at, sport, minutes) values ('w2', '${A}', '2027-01-05', now(), now(), 'tennis', 60);
+    insert into compare_weeks(id, user_id, name, units, hard_minutes, protein_days, stretch) values ('2027-01-04', '${A}', 'Kim', 3, 16, 2, 1);
     insert into whoop_tokens(user_id, access_token, refresh_token, expires_at) values ('${A}', 'a', 'r', now());
     insert into whoop_states(state, user_id) values ('s', '${A}');`);
 });
@@ -106,4 +108,33 @@ test('ein Satz kann nicht an der Einheit eines anderen hängen', () =>
 test('Whoop-Tage zweier Konten mit demselben Datum', async () => {
   for (const uid of [A, B]) await as('service_role', null, (tx) => tx.query(`insert into whoop_days(id, user_id, date, recovery) values ('2027-01-06', '${uid}', '2027-01-06', 60)`));
   expect((await as('authenticated', B, (tx) => tx.query('select recovery from whoop_days'))).rows).toEqual([{ recovery: 60 }]);
+});
+
+describe('Vergleich', () => {
+  const C = '00000000-0000-0000-0000-00000000000c';
+  const seen = async (uid) => (await as('authenticated', uid, (tx) => tx.query('select name from compare_weeks order by name'))).rows.map((r) => r.name);
+  const join = (uid, on) => db.query('update settings set compare = $2 where user_id = $1', [uid, on]);
+  beforeAll(() => db.exec(`insert into auth.users values ('${C}');
+    insert into settings(id, user_id) values ('settings', '${B}'), ('settings', '${C}');
+    insert into compare_weeks(id, user_id, name) values ('2027-01-04', '${B}', 'Robin'), ('2027-01-04', '${C}', 'Sam');`));
+  test('nur wer selbst mitmacht, sieht die anderen, die mitmachen', async () => {
+    expect([await seen(A), await seen(B)]).toEqual([['Kim'], ['Robin']]);
+    await join(A, true);
+    expect([await seen(A), await seen(B)]).toEqual([['Kim'], ['Robin']]);
+    await join(B, true);
+    expect([await seen(A), await seen(B), await seen(C)]).toEqual([['Kim', 'Robin'], ['Kim', 'Robin'], ['Sam']]);
+    await join(B, false);
+    expect([await seen(A), await seen(B)]).toEqual([['Kim'], ['Robin']]);
+  });
+  test('auch beim Mitmachen: nichts ändern und sonst nichts sehen', async () => {
+    await join(B, true);
+    expect((await as('authenticated', B, (tx) => tx.query(`update compare_weeks set units = 99 where user_id = '${A}' returning id`))).rows).toEqual([]);
+    expect((await as('authenticated', B, (tx) => tx.query(`delete from compare_weeks where user_id = '${A}' returning id`))).rows).toEqual([]);
+    await expect(as('authenticated', B, (tx) => tx.query(`insert into compare_weeks(id, user_id, name) values ('2027-01-11', '${A}', 'x')`))).rejects.toThrow(/row-level security/);
+    for (const t of TABLES.filter((x) => !['exercises', 'compare_weeks'].includes(x))) {
+      expect((await as('authenticated', B, (tx) => tx.query(`select * from ${t} where user_id = '${A}'`))).rows).toEqual([]);
+    }
+  });
+  test('ohne Anmeldung keine Auskunft, wer mitmacht', () =>
+    expect(as('anon', null, (tx) => tx.query(`select can_compare('${A}')`))).rejects.toThrow(/permission denied/));
 });

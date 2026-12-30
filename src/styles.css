@@ -224,3 +224,13 @@ nav .add{width:56px;height:56px;padding:0;margin:0 10px;border-radius:50%;backgr
 .tiles button{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:4px;padding:16px;border-radius:24px;background:#eef0ff}
 .tiles .dot{width:44px;height:44px;margin-bottom:8px}
 .outdated{max-width:480px;margin:0 auto;padding:calc(12px + var(--top)) 20px 0;color:var(--warn)}
+.duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duel section{padding:14px}
+.duel h2{font-size:15px}
+.duel ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.duel li{display:grid;font-size:13px;line-height:1.35}
+.duel li span{color:var(--soft);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel li i{height:7px;margin-top:4px;border-radius:4px;background:#dcdcf5;overflow:hidden}
+.duel li u{display:block;height:100%;border-radius:4px;background:#c4512a}
+.duel .mine u{background:#4d55e0}
+@media (max-width:359px){.tabs a{font-size:12.5px}}

@@ -3,10 +3,10 @@ import { addDays, isStrength } from './schedule.js';
 import { easyTimeline, intervalTimeline } from './timeline.js';
 
 export const mondayOf = (date) => addDays(date, -((new Date(date).getUTCDay() + 6) % 7));
-const inWeek = (monday) => (x) => x.date >= monday && x.date <= addDays(monday, 6);
+export const inWeek = (monday) => (x) => x.date >= monday && x.date <= addDays(monday, 6);
 const isDone = (s) => s.status === 'done';
 /** Pflicht laut Plan: nicht optional, nicht nachträglich dazugekommen. */
-const isDue = (s) => !s.optional && s.kind !== 'strength_free';
+export const isDue = (s) => !s.optional && s.kind !== 'strength_free';
 const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
 
 const minutes = (tone) => (s) => {
