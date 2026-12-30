@@ -3,6 +3,7 @@ import Activities from '../components/Activities.jsx';
 import ExerciseCard from '../components/ExerciseCard.jsx';
 import Logged from '../components/Logged.jsx';
 import Meals from '../components/Meals.jsx';
+import Suggestions from '../components/Suggestions.jsx';
 import Supplements from '../components/Supplements.jsx';
 import { dayMonth, isDay, longDay } from '../logic/dates.js';
 import { sessionExercises } from '../logic/exercises.js';
@@ -70,11 +71,11 @@ function Session({ session, store, gates, now }) {
             ))}
           </div>
           {sessionExercises(session, gates, store.get('exercises')).map((e, i) => (
-            <ExerciseCard key={`${i}${e.id}`} exercise={e} sets={e.sets} target={targetFor(e, sets, session.id)} />
+            <ExerciseCard key={`${i}${e.id}`} exercise={e} sets={e.sets} target={targetFor(e, sets, session.id, { hold: session.adjust === 'all' })} />
           ))}
         </>
       )}
-      <Logged sets={mine} />
+      <Logged store={store} sets={mine} />
       {moving ? <Move session={session} store={store} close={() => setMoving(false)} /> : (
         <div className="row">
           {!done && <button onClick={() => setMoving(true)}>Verschieben</button>}
@@ -95,7 +96,7 @@ export default function Day({ store, date, today, now, go, ai }) {
   const addStretch = () => {
     let id = `${date}-stretch`;
     for (let n = 2; all.some((s) => s.id === id); n++) id = `${date}-stretch-${n}`;
-    store.put('sessions', { id, date, kind: 'stretch', label: LABELS.stretch, place: 'home', status: 'planned', optional: false });
+    store.put('sessions', { id, date, kind: 'stretch', label: LABELS.stretch, place: 'home', status: 'planned', optional: true });
   };
   return (
     <main>
@@ -104,6 +105,7 @@ export default function Day({ store, date, today, now, go, ai }) {
         <h1>{longDay(date)}</h1>
         <button aria-label="Nächster Tag" onClick={() => go(`#/tag/${addDays(date, 1)}`)}>›</button>
       </header>
+      <Suggestions store={store} today={today} date={date} />
       {!list.length && (
         <section>
           <p>{date === today ? 'Heute ist nichts geplant.' : 'An diesem Tag ist nichts geplant.'}</p>

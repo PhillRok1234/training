@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Calendar from './screens/Calendar.jsx';
 import Day from './screens/Day.jsx';
+import Progress from './screens/Progress.jsx';
 import Settings from './screens/Settings.jsx';
 import Strength from './screens/Strength.jsx';
 import Timed from './screens/Timed.jsx';
@@ -9,7 +10,7 @@ import Overview from './screens/Overview.jsx';
 import { dayInBerlin, isDay } from './logic/dates.js';
 import { isStrength } from './logic/schedule.js';
 
-export default function App({ store, now, beeper, onLogout, update, ai }) {
+export default function App({ store, now, beeper, onLogout, update, ai, whoop }) {
   useSyncExternalStore(store.subscribe, store.version);
   const [hash, setHash] = useState(window.location.hash);
   const [, refresh] = useState(0);
@@ -45,7 +46,8 @@ export default function App({ store, now, beeper, onLogout, update, ai }) {
       {update && <button className="wide update" onClick={update}>Neue Version laden</button>}
       {outdated && <p role="note" className="outdated">Diese Seite ist nicht mehr heute. <a href={`#/tag/${today}`}>Zu heute</a></p>}
       {route === 'kalender' ? <Calendar store={store} today={today} start={day} go={go} />
-        : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} year={Number(today.slice(0, 4))} />
+        : route === 'fortschritt' ? <Progress store={store} today={today} />
+        : route === 'einstellungen' ? <Settings store={store} go={go} onLogout={onLogout} whoop={whoop} result={arg} year={Number(today.slice(0, 4))} />
           : route === 'tag' ? <Day key={day} store={store} date={day} today={today} now={now} go={go} ai={ai} />
             : <Overview store={store} today={today} />}
       <Nav route={route} day={day} today={today} />

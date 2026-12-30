@@ -9,6 +9,7 @@ import { createStore } from './lib/store.js';
 import { createBeeper } from './lib/beeper.js';
 import { createWakeLock } from './lib/wakelock.js';
 import { createAnalyze } from './lib/analyze.js';
+import { createWhoop } from './lib/whoop.js';
 import { shrink } from './lib/photo.js';
 import { createSpeech } from './lib/speech.js';
 import { signedInAfter } from './lib/session.js';
@@ -24,6 +25,7 @@ const sound = {
   stop() { screenOn.off(); beeper.stop(); },
 };
 const ai = { analyze: createAnalyze(supabase), speech: createSpeech(window), shrink };
+const whoop = createWhoop(supabase);
 let showUpdate = () => {};
 // Nie von selbst neu laden: das könnte mitten im Training passieren.
 const updateSW = registerSW({ onNeedRefresh: () => showUpdate() });
@@ -39,7 +41,13 @@ function Root() {
   }, []);
   useEffect(() => {
     if (!signedIn) return undefined;
-    const sync = () => { if (document.visibilityState === 'visible') store.load(); };
+    const sync = async () => {
+      if (document.visibilityState !== 'visible') return;
+      await store.load();
+      // Fällt Whoop aus, läuft die App ohne neue Werte weiter. Den Grund zeigen die Einstellungen.
+      const news = await whoop.sync().catch(() => null);
+      if (news?.days || news?.workouts) store.load();
+    };
     sync();
     window.addEventListener('online', sync);
     document.addEventListener('visibilitychange', sync);
@@ -48,7 +56,7 @@ function Root() {
 
   if (!signedIn) return <Login auth={supabase.auth} />;
   const logout = async () => { await supabase.auth.signOut({ scope: 'local' }); store.clear(); setSignedIn(false); };
-  return <App store={store} now={now} beeper={sound} onLogout={logout} ai={ai} update={update ? () => updateSW(true) : null} />;
+  return <App store={store} now={now} beeper={sound} onLogout={logout} ai={ai} whoop={whoop} update={update ? () => updateSW(true) : null} />;
 }
 
 createRoot(document.getElementById('root')).render(<Root />);

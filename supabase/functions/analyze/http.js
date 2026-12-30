@@ -1,20 +1,16 @@
-const ORIGINS = ['https://phillrok1234.github.io', 'http://localhost:5199'];
+import { cors } from '../_shared/cors.js';
 
 /** forUser(anmeldung) liefert den Handler für genau diese Anmeldung. */
 export const createHttp = (forUser) => async (req) => {
-  const origin = req.headers.get('origin');
-  const headers = { vary: 'Origin' };
-  if (ORIGINS.includes(origin)) {
-    headers['access-control-allow-origin'] = origin;
-    headers['access-control-allow-headers'] = 'authorization, x-client-info, apikey, content-type';
-    headers['access-control-allow-methods'] = 'POST, OPTIONS';
-  }
+  const headers = cors(req);
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'content-type': 'application/json' } });
 
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (req.method !== 'POST') return json(405, { error: 'input' });
   const authorization = req.headers.get('authorization');
   if (!authorization) return json(401, { error: 'auth' });
+  // Fotos sind auf 2 MB begrenzt. Größeres gar nicht erst lesen.
+  if (Number(req.headers.get('content-length')) > 3_000_000) return json(413, { error: 'input' });
   let body;
   try { body = await req.json(); } catch { return json(400, { error: 'input' }); }
   const result = await forUser(authorization)(body);

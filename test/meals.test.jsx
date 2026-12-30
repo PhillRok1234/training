@@ -175,3 +175,11 @@ test('Eiweißpulver sagt, was fehlt', () => {
   open(DAY, { store: makeStore({ settings: body, meals: [row({ proteinG: 130 })] }) });
   expect(screen.getByText('heute nicht nötig')).toBeTruthy();
 });
+test('Doppeltippen auf Nochmal speichert eine Mahlzeit', async () => {
+  const skyr = (n) => ({ id: `m${n}`, date: '2027-01-04', title: 'Skyr', source: 'text', items: [], kcal: 126, proteinG: 22, carbsG: 8, fatG: 0, eatenAt: `2027-01-04T0${n}:00:00Z`, deleted: false });
+  const { store } = open('#/tag/2027-01-05', { store: makeStore({ meals: [skyr(1), skyr(2)] }) });
+  // Nach dem ersten Tippen liegt dort ein neuer Knopf, den der zweite Tipp trifft.
+  await click('Nochmal: Skyr');
+  await click('Nochmal: Skyr');
+  expect(store.get('meals')).toHaveLength(3);
+});

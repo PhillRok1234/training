@@ -65,3 +65,5 @@ test('verschobene freie Einheit wird nicht überschrieben', () => {
   expect(r.sessions[0].id).not.toBe(moved.id);
   expect(r.sets.every((s) => s.sessionId === r.sessions[0].id)).toBe(true);
 });
+test('nach einem gelöschten mittleren Satz wird nichts überschrieben', () =>
+  expect(apply([lift('leg_curl', 'x', 1)], { sets: [old(1), old(3)] }).sets[0]).toMatchObject({ setNo: 4, deleted: false }));

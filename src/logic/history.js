@@ -32,7 +32,8 @@ const fromTest = (exercise, test) => ({
   reps: 10, seconds: null, reason: 'tested',
 });
 
-export function targetFor(exercise, sets, currentSessionId) {
+/** hold: heute keine Steigerung, es gilt der schwächste Satz vom letzten Mal. */
+export function targetFor(exercise, sets, currentSessionId, { hold = false } = {}) {
   const isTest = (s) => s.exerciseId === exercise.id && s.kind === 'test';
   const now = sets.filter((s) => s.sessionId === currentSessionId && isTest(s)).at(-1);
   if (now) return fromTest(exercise, now);
@@ -45,5 +46,8 @@ export function targetFor(exercise, sets, currentSessionId) {
     const time = exercise.kind === 'time';
     return { weightKg: history[0].weightKg, reps: time ? null : 10, seconds: time ? 20 : null, reason: 'pain' };
   }
-  return nextTarget(exercise, history);
+  const target = nextTarget(exercise, history);
+  if (!hold || !['up', 'same', 'harder'].includes(target.reason)) return target;
+  const low = (key) => (target[key] === null ? null : Math.min(...history[0].sets.map((s) => s[key])));
+  return { weightKg: history[0].weightKg, reps: low('reps'), seconds: low('seconds'), reason: 'hold' };
 }

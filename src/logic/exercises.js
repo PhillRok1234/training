@@ -26,10 +26,15 @@ export function resolveSession(slots, place, gates, catalog) {
 /** Gewichtsübungen brauchen 3 Sätze, sonst greift die Steigerung nie. Rumpfübungen ohne Gewicht: 2. */
 export const setCount = (exercise, index) => (index < 5 || exercise.kind === 'weight' ? 3 : 2);
 
+const LEGS = new Set(['leg_press', 'split_squat', 'split_squat_db', 'hip_thrust', 'glute_bridge', 'glute_bridge_single', 'leg_curl']);
+/** Angepasste Einheit: ein Satz weniger, bei „legs“ nur für die Beine, bei „rest“ nur für alles andere, nie unter einen. */
+const reduced = (sets, id, adjust) => (adjust === 'all' || (adjust === 'legs' && LEGS.has(id)) || (adjust === 'rest' && !LEGS.has(id)) ? Math.max(1, sets - 1) : sets);
+export const reduceItems = (items, adjust) => items.map((i) => ({ ...i, sets: reduced(i.sets, i.exerciseId, adjust) }));
+
 /** Übungen einer Einheit mit Satzzahl: eigene Liste, falls unterwegs getauscht wurde, sonst nach Plan. */
 export function sessionExercises(session, gates, catalog) {
   if (!session.items) {
-    return resolveSession(session.slots ?? [], session.place, gates, catalog).map((e, i) => ({ ...e, sets: setCount(e, i) }));
+    return resolveSession(session.slots ?? [], session.place, gates, catalog).map((e, i) => ({ ...e, sets: reduced(setCount(e, i), e.id, session.adjust) }));
   }
   return session.items.map((item) => ({
     ...(item.exerciseId

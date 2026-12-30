@@ -1,4 +1,4 @@
-const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplementLog', 'meals', 'activities'];
+const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplementLog', 'meals', 'activities', 'decisions', 'weekly', 'whoopDays', 'whoopWorkouts'];
 const KEY = 'training.v1';
 
 /** Lokaler Bestand plus Ausgangskorb. Anzeige kommt immer von hier, nie direkt vom Server. */
@@ -36,8 +36,16 @@ export function createStore({ remote, storage }) {
     }
   }
 
+  const all = (table) => state.tables[table] ?? [];
+  /** Neuere Fassung ersetzt die wartende an derselben Stelle: Eine Einheit muss vor ihren Sätzen ankommen. */
+  const enqueue = (queue, job) => {
+    const same = (j) => j.table === job.table && j.row.id === job.row.id;
+    return queue.some(same) ? queue.map((j) => (same(j) ? job : j)) : [...queue, job];
+  };
+
   const api = {
-    get: (table) => state.tables[table] ?? [],
+    // Gelöschte Sätze zählen nirgends. Andere Tabellen brauchen die Zeile noch fürs Rückgängigmachen.
+    get: (table) => (table === 'sets' ? all(table).filter((s) => !s.deleted) : all(table)),
     /** Stand der laufenden Einheit (Startzeit, Pause). Bleibt auf dem Gerät. */
     run: (id) => state.runs[id] ?? {},
     setRun(id, value) {
@@ -52,9 +60,8 @@ export function createStore({ remote, storage }) {
       touched?.push({ table, row });
       state = {
         ...state,
-        tables: { ...state.tables, [table]: merge(api.get(table), row) },
-        // Neuere Fassung ersetzt die wartende. Ein gerade laufender Auftrag bleibt ein eigenes Objekt.
-        queue: [...state.queue.filter((j) => !(j.table === table && j.row.id === row.id)), { table, row }],
+        tables: { ...state.tables, [table]: merge(all(table), row) },
+        queue: enqueue(state.queue, { table, row }),
       };
       save();
       await api.flush();

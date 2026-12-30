@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import WhoopBlock from '../components/WhoopBlock.jsx';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
 import { targets } from '../logic/nutrition.js';
 
@@ -22,7 +23,7 @@ function NumberField({ label, value, onSave, placeholder, valid = () => true, hi
   );
 }
 
-export default function Settings({ store, go, onLogout, year }) {
+export default function Settings({ store, go, onLogout, year, whoop, result }) {
   const row = store.get('settings')[0] ?? { id: 'settings', backOk: false, creatineOk: false, weightKg: null, heightCm: null };
   const save = (change) => store.put('settings', { ...(store.get('settings')[0] ?? row), ...change });
   const waiting = store.pending();
@@ -59,6 +60,7 @@ export default function Settings({ store, go, onLogout, year }) {
             hint="Bitte eine Zahl über 0 eingeben." onSave={(n) => save({ [key]: n })} />
         ))}
       </section>
+      <WhoopBlock whoop={whoop} store={store} result={result} />
       <section>
         {waiting > 0 && <p>{waiting === 1 ? '1 Eintrag ist' : `${waiting} Einträge sind`} noch nicht übertragen.</p>}
         <button className="wide" disabled={waiting > 0} onClick={onLogout}>Abmelden</button>

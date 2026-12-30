@@ -8,14 +8,14 @@ export function createSpeech(win) {
     listen(onText, onEnd) {
       const r = (current = new Recognition());
       let open = true;
-      const end = (error) => { if (open) { open = false; current = null; onEnd(error); } };
+      const end = (error) => { if (open) { open = false; if (current === r) current = null; onEnd(error); } };
       Object.assign(r, {
         lang: 'de-DE', continuous: true, interimResults: true,
         onresult: (e) => { if (open) onText(Array.from(e.results, (x) => x[0].transcript).join('')); },
         onerror: (e) => end(e.error),
         onend: () => end(null),
       });
-      r.start();
+      try { r.start(); } catch { end('start'); }
     },
     stop() { current?.stop(); },
   };

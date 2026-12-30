@@ -85,3 +85,15 @@ th,td{border-top:1px solid #333b41;padding:10px 0;vertical-align:top}tr:first-ch
 th{text-align:left;font-weight:400;color:var(--soft)}td{text-align:right}
 .reached td{color:#7ed0a5;font-weight:600}
 .item{padding-top:10px}.capture .head{margin-top:10px}
+.suggest{border:1px solid var(--warn)}.suggest p{color:var(--text)}.suggest .item+.item{border-top:1px solid #333b41;margin-top:14px;padding-top:6px}
+.suggest .row button{flex:1;width:auto;min-height:46px}
+details{border-top:1px solid #333b41;margin-top:10px}
+summary{display:flex;align-items:center;gap:12px;min-height:56px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span{flex:1;min-width:0}summary small{display:block;color:var(--soft)}
+summary strong{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spark{width:96px;height:36px;flex:none}.spark polyline{fill:none;stroke:var(--easy);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.spark circle{fill:var(--easy);stroke:var(--card);stroke-width:2}
+.weekly input{font-size:20px}
+.wide-table{margin-top:14px;font-size:15px;font-variant-numeric:tabular-nums}.wide-table td{text-align:right}.wide-table thead th{font-weight:400;color:var(--soft)}.wide-table thead th+th{text-align:right}
+.suggest .row+h2,section>.item+h2{margin-top:22px}

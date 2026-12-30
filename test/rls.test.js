@@ -4,7 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 
 const A = '00000000-0000-0000-0000-00000000000a';
 const B = '00000000-0000-0000-0000-00000000000b';
-const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log', 'meals', 'activities'];
+const TABLES = ['exercises', 'settings', 'sessions', 'sets', 'supplement_log', 'meals', 'activities', 'decisions', 'weekly', 'whoop_days', 'whoop_workouts'];
+const READ_ONLY = ['exercises', 'whoop_days', 'whoop_workouts'];
 let db;
 
 const as = async (role, uid, fn) => db.transaction(async (tx) => {
@@ -15,20 +16,27 @@ const as = async (role, uid, fn) => db.transaction(async (tx) => {
 beforeAll(async () => {
   db = new PGlite();
   // Nachbau dessen, was Supabase mitbringt
-  await db.exec(`create role anon; create role authenticated; create schema auth;
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; create schema auth;
     create table auth.users(id uuid primary key); insert into auth.users values ('${A}'), ('${B}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
-    grant usage on schema auth, public to anon, authenticated;
-    alter default privileges in schema public grant all on tables to anon, authenticated;`);
+    grant usage on schema auth, public to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`);
   await db.exec(readFileSync('supabase/schema.sql', 'utf8'));
   await db.exec(readFileSync('supabase/migrations/002_stufe2.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/003_stufe3.sql', 'utf8'));
   await db.exec(`insert into exercises(id, name, kind) values ('pushup', 'Liegestütz', 'reps');
     insert into settings(id, user_id) values ('settings-a', '${A}');
     insert into sessions(id, user_id, date, kind) values ('s1', '${A}', '2027-01-05', 'strength_a');
     insert into sets(id, user_id, session_id, exercise_name, set_no, kind) values ('x1', '${A}', 's1', 'Liegestütz', 1, 'work');
     insert into supplement_log(id, user_id, date, item) values ('l1', '${A}', '2027-01-05', 'protein');
     insert into meals(id, user_id, date, title, source, items, kcal, protein_g, carbs_g, fat_g) values ('m1', '${A}', '2027-01-05', 'Skyr', 'text', '[]', 120, 22, 8, 0);
-    insert into activities(id, user_id, date, kind, name, minutes) values ('a1', '${A}', '2027-01-05', 'sport', 'Tennis', 60);`);
+    insert into activities(id, user_id, date, kind, name, minutes) values ('a1', '${A}', '2027-01-05', 'sport', 'Tennis', 60);
+    insert into decisions(id, user_id, date, choice) values ('d1', '${A}', '2027-01-05', 'taken');
+    insert into weekly(id, user_id, date, pace) values ('2027-01-04', '${A}', '2027-01-05', 0.5);
+    insert into whoop_days(id, user_id, date, recovery) values ('w1', '${A}', '2027-01-05', 50);
+    insert into whoop_workouts(id, user_id, date, start_at, end_at, sport, minutes) values ('w2', '${A}', '2027-01-05', now(), now(), 'tennis', 60);
+    insert into whoop_tokens(user_id, access_token, refresh_token, expires_at) values ('${A}', 'a', 'r', now());
+    insert into whoop_states(state, user_id) values ('s', '${A}');`);
 });
 
 test.each(TABLES)('%s: ohne Anmeldung nichts lesbar', async (t) => {
@@ -37,8 +45,9 @@ test.each(TABLES)('%s: ohne Anmeldung nichts lesbar', async (t) => {
 });
 test.each(TABLES)('%s: A sieht die eigenen Zeilen', async (t) =>
   expect((await as('authenticated', A, (tx) => tx.query(`select * from ${t}`))).rows).toHaveLength(1));
-test.each(TABLES.slice(1))('%s: B sieht und ändert nichts von A', async (t) => {
-  expect((await as('authenticated', B, (tx) => tx.query(`select * from ${t}`))).rows).toEqual([]);
+test.each(TABLES.slice(1))('%s: B sieht nichts von A', async (t) =>
+  expect((await as('authenticated', B, (tx) => tx.query(`select * from ${t}`))).rows).toEqual([]));
+test.each(TABLES.filter((t) => !READ_ONLY.includes(t)))('%s: B ändert nichts von A', async (t) => {
   expect((await as('authenticated', B, (tx) => tx.query(`delete from ${t} returning id`))).rows).toEqual([]);
 });
 test('B kann nichts für A anlegen', () =>
@@ -64,3 +73,18 @@ test('Zähler lässt sich weder lesen noch löschen', async () => {
 });
 test('ohne Anmeldung kein Zählen', () =>
   expect(as('anon', null, (tx) => tx.query('select take_ai_call()'))).rejects.toThrow(/permission denied/));
+
+test.each(['whoop_days', 'whoop_workouts'])('%s schreibt nur der Server', async (t) => {
+  await expect(as('authenticated', A, (tx) => tx.query(`delete from ${t}`))).rejects.toThrow(/permission denied/);
+  expect((await as('service_role', null, (tx) => tx.query(`select * from ${t}`))).rows).toHaveLength(1);
+});
+test.each(['whoop_tokens', 'whoop_states'])('%s ist über die App nie lesbar', (t) =>
+  expect(as('authenticated', A, (tx) => tx.query(`select * from ${t}`))).rejects.toThrow(/permission denied/));
+test('Whoop-Token: nur einer darf erneuern, nach Ablauf der Sperre der nächste', async () => {
+  const claim = (role) => as(role, A, (tx) => tx.query(`select claim_whoop_refresh('${A}') as ok`)).then((r) => r.rows[0].ok);
+  expect(await claim('service_role')).toBe(true);
+  expect(await claim('service_role')).toBe(false);
+  await db.exec("update whoop_tokens set locked_until = now() - interval '1 second'");
+  expect(await claim('service_role')).toBe(true);
+  await expect(claim('authenticated')).rejects.toThrow(/permission denied/);
+});

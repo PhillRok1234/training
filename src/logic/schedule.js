@@ -29,18 +29,47 @@ const withCore = (kinds) => (kinds.some(isStrength) ? kinds : kinds.flatMap((k) 
 const DAY = 864e5;
 export const addDays = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
 
+function unit(date, kind) {
+  const s = { id: `${date}-${kind}`, date, kind, label: LABELS[kind] };
+  if (isStrength(kind)) s.slots = SLOTS[kind];
+  if (kind === 'intervals') s.rounds = date === START ? 3 : 4;
+  if (kind === 'easy') s.minutes = date === '2027-01-08' ? 30 : 40;
+  if (kind === 'core') s.rounds = date < LONGER_CORE ? 1 : 2;
+  if (['core', 'stretch'].includes(kind) && new Date(date).getUTCDay() === 0) s.optional = true;
+  return s;
+}
+
 export function buildPlan() {
   const out = [];
   for (let date = START; date <= END; date = addDays(date, 1)) {
     const weekday = new Date(date).getUTCDay();
     for (const kind of withCore(CHANGES[date] ?? WEEK[weekday])) {
-      const s = { id: `${date}-${kind}`, date, kind, label: LABELS[kind] };
-      if (isStrength(kind)) s.slots = SLOTS[kind];
-      if (kind === 'intervals') s.rounds = date === START ? 3 : 4;
-      if (kind === 'easy') s.minutes = date === '2027-01-08' ? 30 : 40;
-      if (kind === 'core') s.rounds = date < LONGER_CORE ? 1 : 2;
-      if (['core', 'stretch'].includes(kind) && weekday === 0) s.optional = true;
-      out.push(s);
+      out.push(unit(date, kind));
+    }
+  }
+  return out;
+}
+
+const mondayOf = (date) => addDays(date, -((new Date(date).getUTCDay() + 6) % 7));
+
+/** Einheiten der nächsten Woche nach demselben Muster. null, solange noch eine spätere Woche geplant ist. */
+export function nextWeek(sessions, today) {
+  // Das Datum in der Kennung ist das geplante. Eine verschobene Einheit soll keine Woche überspringen.
+  const planned = sessions.filter((s) => s.kind in SLOTS || s.kind === 'intervals' || s.kind === 'easy').map((s) => s.id.slice(0, 10));
+  const last = planned.length ? mondayOf(planned.reduce((a, d) => (d > a ? d : a))) : null;
+  const current = mondayOf(today);
+  if (last && last > current) return null;
+  const monday = last === null || last < addDays(current, -7) ? current : addDays(last, 7);
+  const withBack = sessions.some((s) => s.kind === 'core');
+  const known = new Set(sessions.map((s) => s.id));
+  const out = [];
+  for (let n = 0; n < 7; n++) {
+    const date = addDays(monday, n);
+    if (date < today) continue;
+    const weekday = new Date(date).getUTCDay();
+    for (const kind of withBack ? withCore(WEEK[weekday]) : WEEK[weekday]) {
+      const s = { ...unit(date, kind), place: 'gym', items: null, status: 'planned', finishedAt: null };
+      if (!known.has(s.id)) out.push(s);
     }
   }
   return out;

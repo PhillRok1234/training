@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Capture from './Capture.jsx';
 import { newId } from '../lib/id.js';
+import { bonusOf } from '../logic/activity.js';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
 import { amountFactor, dayTotals, frequent, mealsOn, sumItems, targets } from '../logic/nutrition.js';
 
@@ -76,8 +77,8 @@ function Bar({ name, value, target, unit, small }) {
   );
 }
 
-export function Intake({ meals, settings, date, short }) {
-  const goal = targets(settings, Number(date.slice(0, 4)));
+export function Intake({ meals, settings, date, short, bonus = 0 }) {
+  const goal = targets(settings, Number(date.slice(0, 4)), bonus);
   const total = dayTotals(meals, date);
   if (!goal) {
     return (
@@ -91,6 +92,7 @@ export function Intake({ meals, settings, date, short }) {
     <>
       <Bar name="Eiweiß" value={total.proteinG} target={goal.proteinG} unit="g" />
       <Bar name="Kalorien" value={total.kcal} target={goal.kcal} unit="kcal" />
+      {bonus > 0 && <p>Darin {bonus} kcal für Sport.</p>}
       {!short && <Bar small name="Kohlenhydrate" value={total.carbsG} target={goal.carbsG} unit="g" />}
       {!short && <Bar small name="Fett" value={total.fatG} target={goal.fatG} unit="g" />}
     </>
@@ -106,12 +108,20 @@ export default function Meals({ store, date, settings, now, ai }) {
 
   const fresh = (part) => ({ id: newId(`${date}-meal`), date, eatenAt: now().toISOString(), deleted: false, ...part });
   const open = (meal) => { setCapturing(false); setRemoved(null); setDraft(meal); };
+  const last = useRef({});
+  /** Der zweite Tipp eines Doppeltippens trifft den neu gezeichneten Knopf, deshalb zählt die Zeit. */
+  const repeat = (m) => {
+    const at = now().getTime();
+    if (last.current.title === m.title && at - last.current.at < 1000) return;
+    last.current = { title: m.title, at };
+    put(fresh({ title: m.title, items: m.items, kcal: m.kcal, proteinG: m.proteinG, carbsG: m.carbsG, fatG: m.fatG, source: 'repeat' }));
+  };
   const put = (meal) => { store.put('meals', meal); setDraft(null); };
 
   return (
     <section>
       <h2>Essen</h2>
-      <Intake meals={meals} settings={settings} date={date} />
+      <Intake meals={meals} settings={settings} date={date} bonus={bonusOf(store, date)} />
       {list.map((m) => (
         <div key={m.id} className="meal">
           <p>{m.title}<small>{Math.round(m.kcal)} kcal, {formatNumber(m.proteinG)} g Eiweiß</small></p>
@@ -131,7 +141,7 @@ export default function Meals({ store, date, settings, now, ai }) {
           <div className="row">
             <button onClick={() => open(fresh({ title: '', items: [EMPTY], source: 'text' }))}>Von Hand</button>
             {!capturing && frequent(meals).map((m) => (
-              <button key={m.id} onClick={() => put(fresh({ title: m.title, items: m.items, kcal: m.kcal, proteinG: m.proteinG, carbsG: m.carbsG, fatG: m.fatG, source: 'repeat' }))}>Nochmal: {m.title}</button>
+              <button key={m.id} onClick={() => repeat(m)}>Nochmal: {m.title}</button>
             ))}
           </div>
         </>

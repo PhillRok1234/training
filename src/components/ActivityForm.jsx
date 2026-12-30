@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { EntryFields, readDraft, toDraft } from './EntryFields.jsx';
 
 const NEW = {
-  sport: { type: 'sport', name: '', minutes: null, intensity: null, hardMinutes: null },
+  sport: { type: 'sport', name: '', minutes: null, intensity: null, hardMinutes: null, kcal: null },
   sauna: { type: 'sauna', rounds: null, minutes: null, tempC: null },
 };
 

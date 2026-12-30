@@ -3,7 +3,7 @@ import { formatNumber, parseNumber } from '../logic/numbers.js';
 
 const INTENSITY = [['easy', 'locker'], ['medium', 'mittel'], ['hard', 'hart']];
 const texts = (o, keys) => Object.fromEntries(keys.map((k) => [k, formatNumber(o[k])]));
-const FIELDS = { sport: ['minutes', 'hardMinutes'], sauna: ['rounds', 'minutes', 'tempC'] };
+const FIELDS = { sport: ['minutes', 'hardMinutes', 'kcal'], sauna: ['rounds', 'minutes', 'tempC'] };
 
 /** Entwurf: wie der Eintrag, aber Zahlen als Text, damit man sie bearbeiten kann. */
 export const toDraft = (entry) => (entry.type === 'strength'
@@ -32,7 +32,9 @@ export function readDraft(draft, catalog) {
   const [minutes, hard] = [whole(draft.minutes, 1440), parseNumber(draft.hardMinutes)];
   if (!draft.name.trim() || !minutes) return { error: 'Bitte Sportart und Minuten eintragen.' };
   if (hard !== null && !(Number.isInteger(hard) && hard <= minutes)) return { error: 'Die harten Minuten können nicht mehr sein als alle Minuten.' };
-  return { entry: { type: 'sport', name: draft.name.trim(), minutes, intensity: draft.intensity ?? null, hardMinutes: hard } };
+  const kcal = whole(draft.kcal, 10000);
+  if (Number.isNaN(kcal)) return { error: 'Bitte die Kalorien als ganze Zahl eintragen.' };
+  return { entry: { type: 'sport', name: draft.name.trim(), minutes, intensity: draft.intensity ?? null, hardMinutes: hard, kcal } };
 }
 
 const Num = ({ label, value, onChange }) => (
@@ -59,6 +61,7 @@ export function EntryFields({ draft, onChange, catalog }) {
           {INTENSITY.map(([key, name]) => <button key={key} aria-pressed={draft.intensity === key} onClick={() => set({ intensity: key })}>{name}</button>)}
         </div>
         <div className="field"><Num label="Davon richtig hart, in Minuten" value={draft.hardMinutes} onChange={(hardMinutes) => set({ hardMinutes })} /></div>
+        <div className="field"><Num label="Kalorien laut Whoop" value={draft.kcal} onChange={(kcal) => set({ kcal })} /></div>
       </>
     );
   }

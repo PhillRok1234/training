@@ -14,7 +14,7 @@ const minutes = (tone) => (s) => {
   return sum(parts.filter((p) => p.tone === tone), (p) => p.seconds) / 60;
 };
 
-function proteinDays({ meals, settings }, monday) {
+export function proteinDays({ meals, settings }, monday) {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter((day) => {
     const goal = targets(settings, Number(day.slice(0, 4)));
     return goal && dayTotals(meals, day).proteinG >= 0.9 * goal.proteinG;

@@ -2,11 +2,11 @@ const KEYS = ['kcal', 'proteinG', 'carbsG', 'fatG'];
 const ACTIVITY = 1.6; // viele Schritte und fünf bis sechs Einheiten pro Woche
 const SURPLUS = 200;
 
-/** Tagesziele. Bedarf nach Mifflin-St Jeor, eigene Werte gehen vor. null, solange Angaben fehlen. */
-export function targets({ weightKg, heightCm, birthYear, sex, kcalTarget, proteinTarget, fatTarget }, year) {
+/** Tagesziele. Bedarf nach Mifflin-St Jeor, eigene Werte gehen vor. bonus: Kalorien für zusätzlichen Sport. null, solange Angaben fehlen. */
+export function targets({ weightKg, heightCm, birthYear, sex, kcalTarget, proteinTarget, fatTarget }, year, bonus = 0) {
   if (!weightKg || !heightCm || !birthYear || !sex) return null;
   const rest = 10 * weightKg + 6.25 * heightCm - 5 * (year - birthYear) + (sex === 'm' ? 5 : -161);
-  const kcal = kcalTarget ?? Math.round((rest * ACTIVITY + SURPLUS) / 50) * 50;
+  const kcal = (kcalTarget ?? Math.round((rest * ACTIVITY + SURPLUS) / 50) * 50) + bonus;
   const proteinG = proteinTarget ?? Math.round(1.6 * weightKg);
   const fatG = fatTarget ?? Math.round(0.8 * weightKg);
   return { kcal, proteinG, fatG, carbsG: Math.max(0, Math.round((kcal - 4 * proteinG - 9 * fatG) / 4)) };

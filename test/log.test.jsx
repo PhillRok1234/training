@@ -127,3 +127,49 @@ test('gesperrte Übung bleibt in der laufenden Einheit sichtbar', async () => {
   expect(screen.getByRole('status').textContent).toBe('3 Sätze gespeichert.');
   expect(screen.getByText('40 kg × 10 · 40 kg × 10 · 40 kg × 10')).toBeTruthy();
 });
+test('falsch Eingesprochenes am Tag löschen, leere freie Einheit verschwindet', async () => {
+  const { store } = await speak([{ ...curl, sets: sets(1) }], { hash: '#/tag/2027-01-06' });
+  await click('Speichern');
+  await click('Sätze löschen');
+  await click('Beinbeuger-Maschine, Satz 1 löschen');
+  expect(store.get('sets')).toEqual([]);
+  expect(screen.queryByRole('heading', { name: 'Krafttraining frei' })).toBeNull();
+});
+test('gesperrte Übung ist in der Einheit löschbar', async () => {
+  const { store } = await speak([{ ...curl, exerciseId: 'leg_press', name: 'Beinpresse', sets: sets(1) }], { hash: '#/einheit/2027-01-07-strength_b', button: 'Sätze einsprechen' });
+  await click('Speichern');
+  await click('Sätze löschen');
+  await click('Beinpresse, Satz 1 löschen');
+  expect(store.get('sets')).toEqual([]);
+});
+test('Sauna in der Krafteinheit: Trinkhinweis', async () => {
+  await speak([sauna], { hash: '#/einheit/2027-01-07-strength_b', button: 'Sätze einsprechen' });
+  await click('Speichern');
+  expect(screen.getByText('Trink jetzt mindestens einen halben Liter Wasser.')).toBeTruthy();
+});
+test('Kalorien laut Whoop erhöhen das Tagesziel', async () => {
+  const { store } = open('#/tag/2027-01-06', { store: makeStore({ settings: { weightKg: 80, heightCm: 180, birthYear: 1987, sex: 'm' } }) });
+  const goal = () => Number(screen.getByRole('progressbar', { name: 'Kalorien' }).getAttribute('aria-valuemax'));
+  const before = goal();
+  await click('Aktivität oder Sauna eintragen');
+  await userEvent.type(field('Sportart'), 'Tennis');
+  await userEvent.type(field('Minuten'), '60');
+  await userEvent.type(field('Kalorien laut Whoop'), '600');
+  await click('Speichern');
+  expect(store.get('activities')[0].kcal).toBe(600);
+  expect(goal() - before).toBe(400);
+  expect(screen.getByText('Darin 400 kcal für Sport.')).toBeTruthy();
+});
+test('Whoop-Aktivität erscheint und lässt sich ausblenden', async () => {
+  const { store } = open('#/tag/2027-01-06', { store: makeStore({ whoopWorkouts: [{ id: 'w1', date: '2027-01-06', sport: 'tennis', minutes: 60, hardMinutes: 15, kcal: 600 }] }) });
+  expect(screen.getByText('60 Min., davon 15 Min. hart, aus Whoop')).toBeTruthy();
+  await click('Tennis ausblenden');
+  expect(screen.queryByText('Tennis')).toBeNull();
+  expect(store.get('decisions')).toMatchObject([{ id: 'hide:w1', choice: 'left' }]);
+});
+test('Ausgeblendetes lässt sich zurückholen', async () => {
+  open('#/tag/2027-01-06', { store: makeStore({ whoopWorkouts: [{ id: 'w1', date: '2027-01-06', sport: 'tennis', minutes: 60, hardMinutes: 15, kcal: 600 }] }) });
+  await click('Tennis ausblenden');
+  await click('Rückgängig');
+  expect(screen.getByRole('button', { name: 'Tennis ausblenden' })).toBeTruthy();
+});

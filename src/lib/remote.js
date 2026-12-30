@@ -1,7 +1,7 @@
 import { fromDb, toDb } from './rows.js';
 
 const PAGE = 1000;
-const name = (table) => (table === 'supplementLog' ? 'supplement_log' : table);
+const name = (table) => table.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 // Nur diese Fehler liegen an der Zeile selbst. Alles andere später noch einmal versuchen.
 const isRejected = (status) => status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
 

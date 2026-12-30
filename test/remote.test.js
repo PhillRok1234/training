@@ -17,3 +17,8 @@ test('liest auch mehr als 1000 Zeilen', async () => {
   expect(rows).toHaveLength(1005);
   expect(rows[0].weightKg).toBe(2.5);
 });
+test.each([['whoopDays', 'whoop_days'], ['whoopWorkouts', 'whoop_workouts'], ['decisions', 'decisions']])('%s heißt in der Datenbank %s', async (table, name) => {
+  const c = client();
+  await createRemote(c).fetchAll(table);
+  expect(c.from).toHaveBeenCalledWith(name);
+});

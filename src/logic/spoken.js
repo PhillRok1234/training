@@ -2,12 +2,13 @@ import { newId } from '../lib/id.js';
 import { dayInBerlin } from './dates.js';
 import { keyOf, sessionExercises, toItems } from './exercises.js';
 import { isStrength, LABELS } from './schedule.js';
+import { nextSetNo } from './setno.js';
 
 const measured = (s) => (s.reps ?? s.seconds) != null;
 
 export const toActivity = (entry, date) => ({
   id: newId(`${date}-${entry.type}`), date, kind: entry.type, name: entry.type === 'sauna' ? LABELS.sauna : entry.name, minutes: entry.minutes,
-  intensity: entry.intensity ?? null, hardMinutes: entry.hardMinutes ?? null, rounds: entry.rounds ?? null, tempC: entry.tempC ?? null, deleted: false,
+  intensity: entry.intensity ?? null, hardMinutes: entry.hardMinutes ?? null, rounds: entry.rounds ?? null, tempC: entry.tempC ?? null, kcal: entry.kcal ?? null, deleted: false,
 });
 
 /** Macht aus eingesprochenen Einträgen die Zeilen, die gespeichert werden. */
@@ -33,10 +34,10 @@ export function applyEntries(entries, { date, now, sessions, sets, catalog, gate
     const known = exerciseId && catalog.find((e) => e.id === exerciseId);
     const exercise = known || { id: null, name };
     const key = keyOf(exercise);
-    const before = [...sets, ...rows].filter((s) => s.sessionId === session.id && (s.exerciseId ?? s.exerciseName) === key && s.kind === 'work' && measured(s)).length;
+    const first = nextSetNo([...sets, ...rows].filter((s) => s.sessionId === session.id && (s.exerciseId ?? s.exerciseName) === key && s.kind === 'work' && measured(s)));
     spoken.forEach(({ weightKg, reps, seconds }, i) => rows.push({
-      id: `${session.id}-${key}-work-${before + i + 1}`, sessionId: session.id, exerciseId: exercise.id, exerciseName: exercise.name,
-      setNo: before + i + 1, kind: 'work', weightKg, reps, seconds, reserve: null, backPain: false, doneAt,
+      id: `${session.id}-${key}-work-${first + i}`, sessionId: session.id, exerciseId: exercise.id, exerciseName: exercise.name,
+      setNo: first + i, kind: 'work', weightKg, reps, seconds, reserve: null, backPain: false, deleted: false, doneAt,
     }));
     // Eine gesperrte Übung würde in der Liste durch die sichere ersetzt, deshalb nur als Satz.
     const locked = known && known.needsBackOk && !gates.backOk;

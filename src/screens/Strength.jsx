@@ -7,6 +7,7 @@ import LogReview, { exerciseList } from '../components/LogReview.jsx';
 import { alternativeFor, choices, keyOf, sessionExercises, toItems } from '../logic/exercises.js';
 import { targetFor } from '../logic/history.js';
 import { formatNumber, parseNumber } from '../logic/numbers.js';
+import { nextSetNo, removeSet } from '../logic/setno.js';
 import { floorTo } from '../logic/progression.js';
 
 const CARDIO = [{ label: 'Crosstrainer, locker', seconds: 300, tone: 'easy' }];
@@ -17,6 +18,7 @@ const WHY = {
   tested: 'Dein Startgewicht aus dem Test.',
   up: 'Letztes Mal geschafft, deshalb etwas mehr.',
   down: 'Zweimal zu schwer, deshalb 10 % weniger.',
+  hold: 'Du bist heute schlecht erholt, deshalb keine Steigerung.',
   pain: 'Letztes Mal hat der Rücken gezogen, deshalb keine Steigerung.',
 };
 const isMeasured = (s) => (s.reps ?? s.seconds) != null;
@@ -43,7 +45,7 @@ function stepFor(exercise, index, mine, target) {
     return { type: 'warmup', kind: 'warmup', setNo: warm + 1, reps, weightKg: floorTo(target.weightKg * share, exercise.stepKg) };
   }
   return {
-    type: 'work', kind: 'work', setNo: work.length + 1,
+    type: 'work', kind: 'work', setNo: nextSetNo(work), count: work.length + 1,
     reps: exercise.free ? null : target.reps, seconds: target.seconds,
     weightKg: work.length ? work.at(-1).weightKg : target.weightKg,
   };
@@ -122,7 +124,7 @@ const LoggedSets = ({ sets, onEdit }) => (
 
 export default function Strength({ store, session, now, beeper, go, ai }) {
   const [speaking, setSpeaking] = useState(null); // true: Aufnahme, Liste: Vorschlag
-  const [spoken, setSpoken] = useState(0); // eben eingesprochene Sätze, für die Bestätigung
+  const [spoken, setSpoken] = useState([]); // eben Eingesprochenes, für die Bestätigung
   const [picking, setPicking] = useState(null); // 'swap' | 'add'
   const [editing, setEditing] = useState(null);
   useEffect(() => () => beeper.stop(), []);
@@ -141,7 +143,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   const others = allSets.filter((s) => s.sessionId === session.id && !keys.has(s.exerciseId ?? s.exerciseName));
 
   const steps = list.map((e, i) => {
-    const target = e.free ? { weightKg: null, reps: null, seconds: null, reason: 'free' } : targetFor(e, allSets, session.id);
+    const target = e.free ? { weightKg: null, reps: null, seconds: null, reason: 'free' } : targetFor(e, allSets, session.id, { hold: session.adjust === 'all' });
     return { exercise: e, mine: setsOf(e), target, step: stepFor(e, i, setsOf(e), target) };
   });
   const index = steps.findIndex((s) => s.step.type !== 'done');
@@ -159,14 +161,14 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   const log = (exercise, step, values) => store.put('sets', {
     id: `${session.id}-${keyOf(exercise)}-${step.kind}-${step.setNo}`, sessionId: session.id,
     exerciseId: exercise.id, exerciseName: exercise.name, setNo: step.setNo, kind: step.kind,
-    backPain: false, doneAt: now().toISOString(), ...values,
+    backPain: false, deleted: false, doneAt: now().toISOString(), ...values,
   });
   const saveSet = (values) => {
     beeper.start();
-    setSpoken(0);
+    setSpoken([]);
     const { exercise, step } = current;
     log(exercise, step, values);
-    const last = step.kind === 'work' && step.setNo >= exercise.sets && index === steps.findLastIndex((s) => s.step.type !== 'done');
+    const last = step.kind === 'work' && step.count >= exercise.sets && index === steps.findLastIndex((s) => s.step.type !== 'done');
     setRun({ rest: last ? null : { from: time(), seconds: step.kind === 'warmup' ? WARMUP_REST : exercise.restS, of: keyOf(exercise) } });
   };
   // Oft merkt man es erst in der Pause, deshalb gehört die Meldung zur genannten Übung, nicht zur nächsten.
@@ -175,7 +177,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
     const used = mine.filter((s) => s.kind === 'work').at(-1)?.weightKg ?? target.weightKg;
     store.put('sets', {
       id: `${session.id}-${keyOf(exercise)}-pain`, sessionId: session.id, exerciseId: exercise.id, exerciseName: exercise.name,
-      setNo: mine.length + 1, kind: 'work', weightKg: used, reps: null, seconds: null, reserve: null, backPain: true, doneAt: now().toISOString(),
+      setNo: mine.length + 1, kind: 'work', weightKg: used, reps: null, seconds: null, reserve: null, backPain: true, deleted: false, doneAt: now().toISOString(),
     });
     setRun({ rest: null, hold: null });
     setEditing(null);
@@ -209,6 +211,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
           <SetForm key={editing.id} exercise={exercise} step={{ ...editing, type: 'edit' }} button="Änderung speichern"
             onSave={(values) => { store.put('sets', { ...editing, ...values }); setEditing(null); }} />
           {painButton(keyOf(exercise))}
+          <button className="wide" onClick={() => { removeSet(store, editing); setEditing(null); }}>Satz löschen</button>
           <button className="plain wide" onClick={() => setEditing(null)}>Abbrechen</button>
         </section>
       );
@@ -219,7 +222,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
         <section>
           {speaking === true
             ? <Capture mode="log" label="Was hast du gemacht?" ai={ai} extra={{ exercises: exerciseList(catalog) }} onResult={(r) => setSpeaking(r.entries)} onClose={close} />
-            : <LogReview entries={speaking} store={store} date={session.date} now={now} targetSessionId={session.id} onSaved={(saved) => { setRun({ rest: null }); setSpoken(countSets(saved)); close(); }} onClose={close} />}
+            : <LogReview entries={speaking} store={store} date={session.date} now={now} targetSessionId={session.id} onSaved={(saved) => { setRun({ rest: null }); setSpoken(saved); close(); }} onClose={close} />}
         </section>
       );
     }
@@ -257,7 +260,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
         </section>
       );
     }
-    const title = { test: 'Startwert ermitteln', warmup: `Aufwärmsatz ${step.setNo} von ${WARMUP.length}`, work: `Satz ${step.setNo} von ${exercise.sets}` }[step.type];
+    const title = { test: 'Startwert ermitteln', warmup: `Aufwärmsatz ${step.setNo} von ${WARMUP.length}`, work: `Satz ${step.count} von ${exercise.sets}` }[step.type];
     if (run.rest) {
       return (
         <Countdown key={`rest${run.rest.from}`} segments={[{ label: 'Pause', seconds: run.rest.seconds, tone: 'easy' }]} startedAt={run.rest.from}
@@ -294,7 +297,7 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
         {exercise.cue && <p>{exercise.cue}</p>}
         {exercise.backNote && <p className="back">Rücken: {exercise.backNote}</p>}
         <div className="row">
-          <button onClick={() => setSpeaking(true)}>Sätze einsprechen</button>
+          <button onClick={() => { setSpoken([]); setSpeaking(true); }}>Sätze einsprechen</button>
           <button onClick={() => setPicking('swap')}>Andere Übung</button>
           <button onClick={() => change(index, { sets: exercise.sets + 1 })}>Ein Satz mehr</button>
           <button onClick={() => change(index, { ended: true })}>Übung auslassen</button>
@@ -306,9 +309,10 @@ export default function Strength({ store, session, now, beeper, go, ai }) {
   return (
     <main>
       <header className="bar"><button aria-label="Zurück" onClick={() => go(back)}>‹</button><h1>{session.label}</h1><span /></header>
-      {spoken > 0 && !speaking && <p role="status">{setsSaved(spoken)}</p>}
+      {countSets(spoken) > 0 && <p role="status">{setsSaved(countSets(spoken))}</p>}
+      {spoken.some((e) => e.type === 'sauna') && <p role="status">Trink jetzt mindestens einen halben Liter Wasser.</p>}
       {body()}
-      {others.length > 0 && <section><h2>Außerdem gemacht</h2><Logged sets={others} /></section>}
+      {others.length > 0 && <section><h2>Außerdem gemacht</h2><Logged store={store} sets={others} /></section>}
     </main>
   );
 }

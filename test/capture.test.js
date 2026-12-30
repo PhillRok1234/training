@@ -48,3 +48,19 @@ test('Sprache: verweigertes Mikrofon wird gemeldet', () => {
   expect(onEnd).toHaveBeenCalledTimes(1);
   expect(onEnd).toHaveBeenCalledWith('not-allowed');
 });
+test('spätes Ende der alten Aufnahme nimmt der neuen nicht das Stoppen', () => {
+  const made = [];
+  class Two { constructor() { made.push(this); this.start = vi.fn(); this.stop = vi.fn(); } }
+  const speech = createSpeech({ webkitSpeechRecognition: Two });
+  speech.listen(() => {}, () => {});
+  speech.listen(() => {}, () => {});
+  made[0].onend();
+  speech.stop();
+  expect(made[1].stop).toHaveBeenCalled();
+});
+test('Mikrofon startet nicht: Fehler statt hängender Aufnahme', () => {
+  class Bad { start() { throw new Error('nein'); } }
+  const onEnd = vi.fn();
+  createSpeech({ webkitSpeechRecognition: Bad }).listen(() => {}, onEnd);
+  expect(onEnd).toHaveBeenCalledWith('start');
+});

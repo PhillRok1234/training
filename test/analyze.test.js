@@ -124,3 +124,10 @@ test.each([[401, 401, 'auth'], [403, 401, 'auth'], [500, 502, 'ai']])('Datenbank
   const takeCall = createTakeCall({ fetch: async () => new Response('{}', { status: db }), url: 'u', key: 'k' })('Bearer t');
   expect(await createHandler({ takeCall, askClaude: vi.fn() })(text)).toEqual({ status, body: { error } });
 });
+test('zu große Anfrage wird gar nicht erst gelesen', async () => {
+  const handler = vi.fn();
+  const big = req({}, { 'content-length': '3000001' });
+  expect((await http(handler)(big)).status).toBe(413);
+  expect(handler).not.toHaveBeenCalled();
+  expect(big.bodyUsed).toBe(false);
+});

@@ -134,3 +134,19 @@ test('zwei gleichzeitige Ladevorgänge verlieren keinen neuen Satz', async () =>
   await Promise.all([first, second]);
   expect(store.get('sets')).toEqual([row]);
 });
+test('gelöschte Sätze sind weg, gehen aber hinaus', async () => {
+  await store.put('sets', row);
+  await store.put('sets', { ...row, deleted: true });
+  expect(store.get('sets')).toEqual([]);
+  expect(remote.rows('sets')).toEqual([{ ...row, deleted: true }]);
+});
+test('eine geänderte Einheit bleibt im Ausgangskorb vor ihren Sätzen', async () => {
+  net = false;
+  await store.put('sessions', { id: 's', status: 'planned' });
+  await store.put('sets', row);
+  await store.put('sessions', { id: 's', status: 'done' });
+  net = true;
+  remote.upsert.mockClear();
+  await store.flush();
+  expect(remote.upsert.mock.calls.map(([t, r]) => [t, r.status])).toEqual([['sessions', 'done'], ['sets', undefined]]);
+});

@@ -166,3 +166,8 @@ describe('Nacht im Hintergrund', () => {
     expect(screen.getByRole('link', { name: 'Zu heute' }).getAttribute('href')).toBe('#/tag/2027-01-06');
   });
 });
+test('ergänztes Dehnen ist freiwillig', async () => {
+  const { store } = open('#/tag/2027-01-05');
+  await userEvent.click(btn('Dehnen ergänzen'));
+  expect(store.get('sessions').find((s) => s.id === '2027-01-05-stretch').optional).toBe(true);
+});

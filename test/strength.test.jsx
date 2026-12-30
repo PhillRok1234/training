@@ -190,3 +190,13 @@ test('gesperrte Übung lässt sich nicht eintippen, bekannte wird erkannt', asyn
   await userEvent.click(btn('Übernehmen'));
   expect(store.get('sessions')[0].items).toEqual([{ exerciseId: 'lat_pulldown', sets: 3 }]);
 });
+test('Satz löschen, der nächste überschreibt keinen', async () => {
+  const { store } = open(`#/einheit/${ID}`, { now, store: makeStore({ sessions: session(items('chest_press')), sets: [...known, work(ID, 'chest_press', 'Brustpresse', 1), work(ID, 'chest_press', 'Brustpresse', 2)] }) });
+  await userEvent.click(btn('Los'));
+  await userEvent.click(btn('Satz 1 ändern: 10'));
+  await userEvent.click(btn('Satz löschen'));
+  expect(mine(store).map((s) => s.setNo)).toEqual([2]);
+  expect(screen.getByText('Satz 2 von 3')).toBeTruthy();
+  await userEvent.click(btn('Satz fertig'));
+  expect(mine(store).map((s) => s.setNo)).toEqual([2, 3]);
+});
