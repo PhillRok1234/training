@@ -31,8 +31,8 @@ export default function Calendar({ store, today, start }) {
           );
         })}
       </div></section>
-      <p className="legend">{[['strength', 'Kraft'], ['intervals', 'Intervalle'], ['easy', 'Locker'], ['core', 'Rücken'], ['stretch', 'Dehnen']]
-        .filter(([kind]) => kind !== 'core' || sessions.some((s) => s.kind === 'core')).map(([kind, name]) => <span key={kind}><em className={kind} />{name}</span>)}</p>
+      <p className="legend">{[['strength', 'Kraft'], ['intervals', 'Intervalle'], ['easy', 'Locker'], ['core', 'Rücken'], ['stretch', 'Dehnen'], ['sport', 'Termin']]
+        .filter(([kind]) => !['core', 'sport'].includes(kind) || sessions.some((s) => s.kind === kind)).map(([kind, name]) => <span key={kind}><em className={kind} />{name}</span>)}</p>
       {[['Heute', today], ['Morgen', addDays(today, 1)]].map(([name, day]) => (
         <a key={name} className="card link" href={`#/tag/${day}`}>
           <span><small>{name}, {weekday(day)}</small><b>{sessions.filter((s) => s.date === day).sort(byOrder).map((s) => s.label).join(', ') || 'frei'}</b></span><Icon name="next" />

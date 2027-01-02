@@ -42,13 +42,14 @@ test.each(['#/', '#/tag/2027-01-05'])('Rückgängig auf %s stellt die Einheit wi
   expect(screen.queryByText(/schlecht erholt \(Whoop: 25 %\)/)).toBeNull();
 });
 test('ersetzte Einheit ist an ihrem Tag zurückholbar', async () => {
-  const activities = [{ id: 'a1', date: '2027-01-05', kind: 'sport', name: 'Tennis', minutes: 60, hardMinutes: 20, intensity: null, kcal: null, deleted: false }];
-  const { store } = open('#/', { store: makeStore({ activities }), now });
+  const monday = () => new Date('2027-01-11T12:00:00+01:00');
+  const activities = [{ id: 'a1', date: '2027-01-11', kind: 'sport', name: 'Tennis', minutes: 60, hardMinutes: 20, intensity: null, kcal: null, deleted: false }];
+  const { store } = open('#/', { store: makeStore({ activities }), now: monday });
   const take = screen.getAllByRole('button', { name: /^Weglassen: Intervalle/ })[0];
   await userEvent.click(take);
   const gone = store.get('sessions').find((s) => s.status === 'skipped');
   cleanup();
-  open(`#/tag/${gone.date}`, { store, now });
+  open(`#/tag/${gone.date}`, { store, now: monday });
   await userEvent.click(btn(`Rückgängig: ${gone.label}`));
   expect(store.get('sessions').find((s) => s.id === gone.id).status).toBe('planned');
 });

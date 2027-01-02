@@ -41,7 +41,7 @@ export function weekRows({ sessions, activities, meals, settings }, today) {
   const rows = [];
   for (let monday = mondayOf(today); monday >= mondayOf(first) && rows.length < 12; monday = addDays(monday, -7)) {
     const inWeek = (x) => x.date >= monday && x.date <= addDays(monday, 6);
-    const training = done.filter((s) => isStrength(s.kind) || s.kind === 'intervals' || s.kind === 'easy');
+    const training = done.filter((s) => isStrength(s.kind) || s.kind === 'intervals' || s.kind === 'easy' || s.kind === 'sport');
     rows.push({
       monday, days: new Set([...training, ...sport].filter(inWeek).map((x) => x.date)).size,
       stretch: done.filter((s) => s.kind === 'stretch').filter(inWeek).length, protein: proteinDays({ meals, settings }, monday),

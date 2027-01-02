@@ -49,7 +49,7 @@ export default function Overview({ store, today }) {
         <div className="head">
           {main ? <div><p>Heute dran</p><h2><a href={`#/tag/${today}`}>{main.label}</a></h2><p>{detail(main)}</p></div>
             : <div><p>Heute</p><h2>{list.length ? 'Alles geschafft' : 'Frei'}</h2><p>{list.length ? 'Gut gemacht.' : 'Heute ist nichts geplant.'}</p></div>}
-          {main && <a className="play" aria-label={`${main.label} starten`} href={`#/einheit/${main.id}`}><Icon name="play" size={28} /></a>}
+          {main && main.kind !== 'sport' && <a className="play" aria-label={`${main.label} starten`} href={`#/einheit/${main.id}`}><Icon name="play" size={28} /></a>}
         </div>
         {!main && next && <a className="next" href={`#/tag/${next.date}`}>Als Nächstes: {next.label} am {dayMonth(next.date)}</a>}
         <Intake short meals={store.get('meals')} settings={settings} date={today} bonus={bonusOf(store, today)} />
@@ -57,7 +57,7 @@ export default function Overview({ store, today }) {
       <section className="plainbox">
         <h2>Heute noch</h2>
         {rest.map((s) => (
-          <a key={s.id} className="card link" href={s.status === 'done' ? `#/tag/${today}` : `#/einheit/${s.id}`} aria-label={s.status === 'done' ? undefined : `${s.label} starten`}>
+          <a key={s.id} className="card link" href={s.status === 'done' || s.kind === 'sport' ? `#/tag/${today}` : `#/einheit/${s.id}`} aria-label={s.status === 'done' || s.kind === 'sport' ? undefined : `${s.label} starten`}>
             {s.status === 'done' ? <b className="no ok"><Icon name="check" size={16} /></b> : <b className="no open" />}
             <span><b>{s.label}</b><small>{s.status === 'done' ? 'erledigt' : detail(s)}</small></span><Icon name="next" size={18} />
           </a>

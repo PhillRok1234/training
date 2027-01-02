@@ -19,6 +19,7 @@ export const byOrder = (a, b) => (RANK[a.kind] ?? 0) - (RANK[b.kind] ?? 0) || (a
 export const about = (s) => ({
   intervals: `${s.rounds} × 4 Min. hart auf dem Crosstrainer`,
   easy: `${s.minutes} Min. auf dem Crosstrainer, du kannst noch reden`,
+  sport: `${s.optional ? 'Nicht jede Woche. ' : ''}Wird abgehakt, sobald Whoop das Training meldet oder du es einträgst.`,
   core: `${s.rounds === 2 ? 12 : 8} Min., Curl-up, Seitstütz und Bird Dog${s.optional ? ' (optional)' : ''}`,
   stretch: `15 Min., unterer Rücken und Hüfte${s.optional ? ' (optional)' : ''}`,
 }[s.kind]);
@@ -78,7 +79,7 @@ function Session({ session, store, gates, now }) {
         </>
       )}
       <Logged store={store} sets={mine} />
-      {!done && !moving && <a className="go wide" href={`#/einheit/${session.id}`}><Icon name="play" />{mine.length ? 'Weiter' : 'Start'}</a>}
+      {!done && !moving && session.kind !== 'sport' && <a className="go wide" href={`#/einheit/${session.id}`}><Icon name="play" />{mine.length ? 'Weiter' : 'Start'}</a>}
       {moving ? <Move session={session} store={store} close={() => setMoving(false)} /> : (
         <div className="row">
           {!done && <button onClick={() => setMoving(true)}>Verschieben</button>}

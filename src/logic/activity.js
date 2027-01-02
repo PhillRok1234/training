@@ -27,6 +27,16 @@ const isSame = (name, sport) => {
   return known.includes(text) || text.split(/[^\p{L}]+/u).some((w) => known.includes(w));
 };
 
+const SHORT = 15; // Minuten, darunter war es kein Training
+/** Gehört die Aktivität zu diesem festen Termin? Kurse heißen in Whoop verschieden, deshalb zählt dort jeder Sport. */
+export function fits(session, a) {
+  if (session.kind !== 'sport' || session.status === 'skipped' || a.kind !== 'sport' || a.date !== session.date || a.minutes < SHORT || isWalk(a.name)) return false;
+  const sport = Object.keys(NAMES).find((key) => isSame(session.label, key));
+  return !sport || isSame(a.name, sport);
+}
+/** Feste Termine stecken schon im Plan und im Tagesziel. */
+export const isPlanned = (a, sessions) => sessions.some((s) => fits(s, a));
+
 /** Eigene Einträge und Whoop zusammen, ohne Dopplung. Whoop füllt nur Lücken, nie umgekehrt. */
 export function allActivities({ activities, whoopWorkouts, sessions, decisions }) {
   const hidden = new Set(decisions.filter((d) => d.id.startsWith('hide:') && d.choice === 'left').map((d) => d.id.slice(5)));
@@ -68,7 +78,7 @@ export function plannedKcal(session, weightKg) {
 
 /** Kalorien, die an diesem Tag durch zusätzlichen Sport dazukommen. Zwei Drittel, weil Armbänder nur schätzen. */
 export function kcalBonus({ activities, sessions, decisions, settings }, date) {
-  const total = activities.filter((a) => a.date === date && a.kind === 'sport' && a.kcal && !isWalk(a.name)).reduce((sum, a) => {
+  const total = activities.filter((a) => a.date === date && a.kind === 'sport' && a.kcal && !isWalk(a.name) && !isPlanned(a, sessions)).reduce((sum, a) => {
     const saved = decisions.filter((d) => d.choice === 'taken' && d.id.startsWith('swap:') && idsOf(a).includes(d.triggerId))
       .map((d) => sessions.find((s) => s.id === d.sessionId && s.status === 'skipped')).filter(Boolean)
       .reduce((x, s) => x + plannedKcal(s, settings?.weightKg), 0);

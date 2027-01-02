@@ -37,6 +37,29 @@ test.each([[{}, /Vornamen/], [{ Vorname: 'Kim', Geburtsjahr: '90' }, /vierstelli
   expect(screen.getByRole('alert').textContent).toMatch(text);
   expect([store.get('settings'), store.get('sessions')]).toEqual([[], []]);
 });
+test('feste Termine: Vorschau der Woche und Plan darum herum', async () => {
+  const { store } = blank();
+  await store.load();
+  open('#/', { store });
+  await userEvent.type(screen.getByLabelText('Vorname'), 'Kim');
+  await userEvent.click(btn('Festen Termin hinzufügen'));
+  await userEvent.click(btn('Plan anlegen'));
+  expect(screen.getByRole('alert').textContent).toMatch(/Sportart/);
+  await userEvent.type(screen.getByLabelText('Sportart'), 'Tennis');
+  await userEvent.selectOptions(screen.getByLabelText('Wochentag'), 'Dienstag');
+  const week = screen.getByRole('list', { name: 'Deine Woche' });
+  expect(within(week).getByText('Tennis').closest('li').textContent).toMatch(/Di/);
+  await userEvent.click(btn('Festen Termin hinzufügen'));
+  await userEvent.type(screen.getAllByLabelText('Sportart')[1], 'Kurs');
+  await userEvent.selectOptions(screen.getAllByLabelText('Wochentag')[1], 'Dienstag');
+  await userEvent.click(btn('Plan anlegen'));
+  expect(screen.getByRole('alert').textContent).toMatch(/nur ein fester Termin/);
+  await userEvent.selectOptions(screen.getAllByLabelText('Wochentag')[1], 'Samstag');
+  await userEvent.click(screen.getAllByLabelText('Nicht jede Woche')[1]);
+  await userEvent.click(btn('Plan anlegen'));
+  const fixed = store.get('sessions').filter((s) => s.kind === 'sport').slice(0, 2);
+  expect(fixed.map((s) => [s.date, s.label, !!s.optional])).toEqual([['2027-01-05', 'Tennis', false], ['2027-01-09', 'Kurs', true]]);
+});
 test('ohne Netz beim ersten Mal: keine Einrichtung, sondern noch einmal laden', async () => {
   const { store, net } = blank({ online: false });
   await store.load();

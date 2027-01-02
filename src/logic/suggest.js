@@ -1,7 +1,8 @@
 import { longDay } from './dates.js';
-import { idsOf, isWalk } from './activity.js';
+import { idsOf, isPlanned, isWalk } from './activity.js';
 import { reduceItems } from './exercises.js';
 import { addDays, isStrength, LABELS } from './schedule.js';
+import { mondayOf } from './week.js';
 
 const LOW = 34; // Prozent Erholung laut Whoop
 const HARD = 10; // Minuten in Zone 4 und 5
@@ -62,8 +63,8 @@ export function suggest({ sessions, sets, activities, whoopDays, decisions, runn
   }
 
   for (const a of activities.filter((x) => x.kind === 'sport' && !isWalk(x.name) && x.date <= today && x.date >= addDays(today, -REACH))) {
-    const used = idsOf(a).some((id) => decisions.some((d) => d.id.startsWith(`swap:${id}:`)));
-    const next = (kind) => open.find((s) => s.kind === kind && s.date >= a.date && s.date <= addDays(a.date, REACH + 1));
+    const used = isPlanned(a, sessions) || idsOf(a).some((id) => decisions.some((d) => d.id.startsWith(`swap:${id}:`)));
+    const next = (kind) => open.find((s) => s.kind === kind && s.date >= a.date && mondayOf(s.date) === mondayOf(a.date));
     if (!used && hardMinutes(a) >= HARD) {
       const s = next('intervals');
       if (s) add(`swap:${a.id}:${s.id}`, s, `${a.name} am ${longDay(a.date)} war ${a.hardMinutes} Minuten lang sehr anstrengend. Damit es nicht zu viel wird, kannst du die Intervalle am ${longDay(s.date)} weglassen.`, { status: 'skipped' }, SKIP, a.id);
