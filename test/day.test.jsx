@@ -45,6 +45,11 @@ test('Omega-3 ist sofort abhakbar', async () => {
   await userEvent.click(screen.getByRole('checkbox', { name: /Omega-3/ }));
   expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-omega3', date: '2027-01-05', item: 'omega3', taken: true }]);
 });
+test('Probiotika ist sofort abhakbar', async () => {
+  const { store } = open('#/tag/2027-01-05/supplements');
+  await userEvent.click(screen.getByRole('checkbox', { name: /Probiotika/ }));
+  expect(store.get('supplementLog')).toEqual([{ id: '2027-01-05-probiotics', date: '2027-01-05', item: 'probiotics', taken: true }]);
+});
 test.each([[/Magnesium/, 'magnesiumOk', 'magnesium'], [/Vitamin D/, 'vitaminDOk', 'vitaminD']])('%s gesperrt bis zur Freigabe nach dem Bluttest', async (name, key, item) => {
   open('#/tag/2027-01-05/supplements');
   expect(screen.getByRole('checkbox', { name }).disabled).toBe(true);

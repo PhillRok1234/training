@@ -4,6 +4,7 @@ const ITEMS = [
   { item: 'creatine', name: 'Kreatin 3–5 g', note: 'täglich', ok: 'creatineOk', lock: 'Erst nach Freigabe in den Einstellungen' },
   { item: 'protein', name: 'Eiweißpulver', note: 'wenn heute Eiweiß fehlt' },
   { item: 'omega3', name: 'Omega-3', note: 'etwa 1 g EPA + DHA, zum Essen' },
+  { item: 'probiotics', name: 'Probiotika', note: 'Menge laut Packung' },
   { item: 'magnesium', name: 'Magnesium', note: 'höchstens 250 mg am Tag', ok: 'magnesiumOk', lock: 'Erst nach dem Bluttest, Freigabe in den Einstellungen' },
   { item: 'vitaminD', name: 'Vitamin D', note: 'Menge nach Blutwert', ok: 'vitaminDOk', lock: 'Erst nach dem Bluttest, Freigabe in den Einstellungen' },
   { item: 'caffeine', name: 'Koffein', note: 'optional, nur vormittags' },
