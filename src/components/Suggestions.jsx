@@ -34,17 +34,17 @@ export default function Suggestions({ store, today, date }) {
   if (!list.length && !taken.length) return null;
   return (
     <section className={list.length ? 'suggest' : ''}>
-      {list.length > 0 && <h2>{list.length === 1 ? 'Vorschlag' : 'Vorschläge'}</h2>}
+      {list.length > 0 && <h2>{list.length === 1 ? 'Vorschlag für deinen Plan' : 'Vorschläge für deinen Plan'}</h2>}
       {list.map((s) => (
         <div key={s.id} className="item">
           <p>{s.text}</p>
           <div className="row">
-            <button className="go" aria-label={`Übernehmen: ${s.label}`} onClick={() => decide(s, 'taken')}>Übernehmen</button>
-            <button aria-label={`Lassen: ${s.label}`} onClick={() => decide(s, 'left')}>Lassen</button>
+            <button className="go" aria-label={`${s.yes}: ${s.label}`} onClick={() => decide(s, 'taken')}>{s.yes}</button>
+            <button aria-label={`${s.no}: ${s.label}`} onClick={() => decide(s, 'left')}>{s.no}</button>
           </div>
         </div>
       ))}
-      {taken.length > 0 && <h2>Übernommen</h2>}
+      {taken.length > 0 && <h2>Geändert</h2>}
       {taken.map((d) => (
         <div key={d.id} className="head item">
           <p>{d.undo.label}<small>{d.undo.text}</small></p>

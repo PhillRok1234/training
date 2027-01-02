@@ -16,7 +16,7 @@ test('10 harte Minuten ersetzen die nächsten Intervalle', () => {
   const [s, ...rest] = run('2027-01-13', { activities: [sport('2027-01-13', { hardMinutes: 10 })] }).filter((x) => x.change.status);
   expect(rest).toEqual([]);
   expect(s).toMatchObject({ sessionId: '2027-01-13-intervals', triggerId: 'a1', change: { status: 'skipped' } });
-  expect(s.text).toBe('Tennis hatte 10 harte Minuten. Das ersetzt die Intervalle am Mi 13. Januar.');
+  expect(s.text).toBe('Tennis am Mi 13. Januar war 10 Minuten lang sehr anstrengend. Damit es nicht zu viel wird, kannst du die Intervalle am Mi 13. Januar weglassen.');
 });
 test('9 harte Minuten ersetzen keine Intervalle, aber ab 40 Minuten das lockere Cardio', () => {
   const r = run('2027-01-19', { activities: [sport('2027-01-19', { hardMinutes: 9, minutes: 40 })] });
@@ -43,7 +43,7 @@ test('Erholung unter 34: Intervalle locker, Kraft kürzer', () => {
 test('zwei Tage unter 34: Cardio fällt aus, Dehnen bleibt', () => {
   const r = run('2027-01-20', { whoopDays: rec(['2027-01-19', 20], ['2027-01-20', 30]) });
   expect(r).toMatchObject([{ sessionId: '2027-01-20-easy', change: { status: 'skipped' } }]);
-  expect(r[0].text).toMatch(/Zwei Tage in Folge schlecht erholt \(20 % und 30 %\)/);
+  expect(r[0].text).toMatch(/den zweiten Tag in Folge schlecht erholt \(Whoop: gestern 20 %, heute 30 %\)/);
 });
 test('zwei Tage unter 34 an einem Krafttag: höchstens ein Vorschlag', () => {
   const r = run('2027-01-19', { whoopDays: rec(['2027-01-18', 20], ['2027-01-19', 30]), activities: [sport('2027-01-19', { intensity: 'hard' })] });
@@ -59,7 +59,7 @@ test('kein Platz: auslassen', () => {
   const sessions = past('2027-01-20').map((s) => (s.id === '2027-01-19-strength_a' ? { ...s, status: 'planned' } : s));
   const [s] = run('2027-01-20', { sessions });
   expect(s.change).toEqual({ status: 'skipped' });
-  expect(s.text).toMatch(/kein Tag frei, ohne dass zwei Krafttage/);
+  expect(s.text).toMatch(/kein passender Tag frei/);
 });
 test('begonnen, erledigt oder länger her: kein Vorschlag', () => {
   const open = past('2027-01-20').map((s) => (s.id === '2027-01-19-strength_a' ? { ...s, status: 'planned' } : s));
@@ -110,3 +110,14 @@ test('von Hand nachgetragen: keine zweite Einheit wird ersetzt', () => {
   expect(run('2027-01-11', { activities, decisions })).toEqual([]);
 });
 test('Spaziergang ersetzt nichts', () => expect(run('2027-01-19', { activities: [sport('2027-01-19', { name: 'Spaziergang', minutes: 90 })] })).toEqual([]));
+
+test('die Knöpfe sagen, was passiert', () => {
+  const labels = (list) => list.map((s) => [s.yes, s.no]);
+  const open = past('2027-01-20').map((s) => (s.id === '2027-01-19-strength_a' ? { ...s, status: 'planned' } : s));
+  expect(labels(run('2027-01-18', { activities: [sport('2027-01-18', { hardMinutes: 10 })] }))).toEqual([['Weglassen', 'Trotzdem machen'], ['Kürzer machen', 'Nichts ändern']]);
+  expect(labels(run('2027-01-18', { whoopDays: rec(['2027-01-18', 33]) }))).toEqual([['Locker machen', 'Nichts ändern']]);
+  expect(labels(run('2027-01-19', { whoopDays: rec(['2027-01-19', 33]) }))).toEqual([['Kürzer machen', 'Nichts ändern']]);
+  expect(labels(run('2027-01-20', { whoopDays: rec(['2027-01-19', 20], ['2027-01-20', 30]) }))).toEqual([['Weglassen', 'Trotzdem machen']]);
+  expect(labels(run('2027-01-20', { sessions: [find('2027-01-19-strength_a')] }))).toEqual([['Verschieben', 'Nichts ändern']]);
+  expect(labels(run('2027-01-20', { sessions: open }))).toEqual([['Weglassen', 'Nichts ändern']]);
+});

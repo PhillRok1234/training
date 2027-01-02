@@ -8,6 +8,11 @@ const HARD = 10; // Minuten in Zone 4 und 5
 const EASY = 40; // Minuten
 const REACH = 6; // Tage nach vorn und zurück
 
+/** Beschriftung der Knöpfe: [annehmen, ablehnen] */
+const SKIP = ['Weglassen', 'Trotzdem machen'];
+const SHORTER = ['Kürzer machen', 'Nichts ändern'];
+const MOVE = ['Verschieben', 'Nichts ändern'];
+
 const hardMinutes = (a) => a.hardMinutes ?? 0;
 const isTough = (a) => a.intensity === 'hard' || hardMinutes(a) >= HARD;
 
@@ -32,9 +37,9 @@ export function suggest({ sessions, sets, activities, whoopDays, decisions, runn
   const waiting = sessions.filter((s) => s.status === 'planned' && !begun.has(s.id)).sort((a, b) => (a.date < b.date ? -1 : 1));
   const open = waiting.filter((s) => s.date >= today && !running.includes(s.id));
   const out = [];
-  const add = (id, session, text, change, triggerId = null) => {
+  const add = (id, session, text, change, [yes, no], triggerId = null) => {
     if (decided.has(id) || out.some((s) => s.sessionId === session.id)) return;
-    out.push({ id, sessionId: session.id, label: session.label, triggerId, text, change });
+    out.push({ id, sessionId: session.id, label: session.label, triggerId, text, change, yes, no });
   };
 
   const recovery = (date) => whoopDays.find((d) => d.date === date)?.recovery ?? null;
@@ -45,14 +50,14 @@ export function suggest({ sessions, sets, activities, whoopDays, decisions, runn
     const cardio = s.kind === 'intervals' || s.kind === 'easy';
     if (twice && (cardio || isStrength(s.kind))) {
       const day = isStrength(s.kind) ? freeDay(sessions, s.id, addDays(today, 1)) : null;
-      add(`rest:${today}:${s.id}`, s, `Zwei Tage in Folge schlecht erholt (${before} % und ${now} %). Heute nur dehnen oder Pause, ${s.label} ${day ? `am ${longDay(day)}` : 'fällt aus'}.`,
-        day ? { date: day } : { status: 'skipped' });
+      add(`rest:${today}:${s.id}`, s, `Du bist den zweiten Tag in Folge schlecht erholt (Whoop: gestern ${before} %, heute ${now} %). Mach heute Pause oder dehne nur. ${day ? `${s.label} kannst du am ${longDay(day)} nachholen` : `Die Einheit „${s.label}“ kannst du weglassen`}.`,
+        day ? { date: day } : { status: 'skipped' }, day ? MOVE : SKIP);
     }
     if (low && s.kind === 'intervals') {
-      add(`low:${today}:${s.id}`, s, `Erholung nur ${now} %. Statt Intervallen 30 Minuten locker.`, { kind: 'easy', label: LABELS.easy, minutes: 30, rounds: null });
+      add(`low:${today}:${s.id}`, s, `Du bist heute schlecht erholt (Whoop: ${now} %). Mach statt der Intervalle lieber 30 Minuten lockeres Cardio.`, { kind: 'easy', label: LABELS.easy, minutes: 30, rounds: null }, ['Locker machen', 'Nichts ändern']);
     }
     if (low && isStrength(s.kind) && s.adjust !== 'all') {
-      add(`low:${today}:${s.id}`, s, `Erholung nur ${now} %. Heute je Übung ein Satz weniger und keine Steigerung.`, { adjust: 'all' });
+      add(`low:${today}:${s.id}`, s, `Du bist heute schlecht erholt (Whoop: ${now} %). Mach bei ${s.label} je Übung einen Satz weniger und nimm nicht mehr Gewicht als beim letzten Mal.`, { adjust: 'all' }, SHORTER);
     }
   }
 
@@ -61,15 +66,15 @@ export function suggest({ sessions, sets, activities, whoopDays, decisions, runn
     const next = (kind) => open.find((s) => s.kind === kind && s.date >= a.date && s.date <= addDays(a.date, REACH + 1));
     if (!used && hardMinutes(a) >= HARD) {
       const s = next('intervals');
-      if (s) add(`swap:${a.id}:${s.id}`, s, `${a.name} hatte ${a.hardMinutes} harte Minuten. Das ersetzt die Intervalle am ${longDay(s.date)}.`, { status: 'skipped' }, a.id);
+      if (s) add(`swap:${a.id}:${s.id}`, s, `${a.name} am ${longDay(a.date)} war ${a.hardMinutes} Minuten lang sehr anstrengend. Damit es nicht zu viel wird, kannst du die Intervalle am ${longDay(s.date)} weglassen.`, { status: 'skipped' }, SKIP, a.id);
     } else if (!used && !isTough(a) && a.minutes >= EASY) {
       const s = next('easy');
-      if (s) add(`swap:${a.id}:${s.id}`, s, `${a.name} ging ${a.minutes} Minuten. Das ersetzt das lockere Cardio am ${longDay(s.date)}.`, { status: 'skipped' }, a.id);
+      if (s) add(`swap:${a.id}:${s.id}`, s, `${a.name} am ${longDay(a.date)} hat ${a.minutes} Minuten gedauert. Das reicht als lockeres Training, deshalb kannst du das lockere Cardio am ${longDay(s.date)} weglassen.`, { status: 'skipped' }, SKIP, a.id);
     }
     if (isTough(a)) {
       for (const s of open.filter((x) => isStrength(x.kind) && !x.adjust && (x.date === a.date || x.date === addDays(a.date, 1)))) {
         if (idsOf(a).some((id) => decided.has(`legs:${id}:${s.id}`))) continue;
-        add(`legs:${a.id}:${s.id}`, s, `${a.name} war anstrengend. Bei ${s.label} je Beinübung ein Satz weniger, der Oberkörper bleibt.`, { adjust: 'legs' }, a.id);
+        add(`legs:${a.id}:${s.id}`, s, `${a.name} am ${longDay(a.date)} war anstrengend. Damit sich deine Beine erholen, mach bei ${s.label} am ${longDay(s.date)} je Beinübung einen Satz weniger. Die anderen Übungen bleiben gleich.`, { adjust: 'legs' }, SHORTER, a.id);
       }
     }
   }
@@ -77,9 +82,9 @@ export function suggest({ sessions, sets, activities, whoopDays, decisions, runn
   for (const s of waiting.filter((x) => isStrength(x.kind) && x.date < today && x.date >= addDays(today, -REACH - 1))) {
     const day = freeDay(sessions, s.id, today);
     add(`missed:${s.id}:${s.date}`, s, day
-      ? `${s.label} am ${longDay(s.date)} ist ausgefallen. Nächster passender Tag: ${longDay(day)}.`
-      : `${s.label} am ${longDay(s.date)} ist ausgefallen. In den nächsten Tagen ist kein Tag frei, ohne dass zwei Krafttage aufeinander folgen. Auslassen?`,
-    day ? { date: day } : { status: 'skipped' });
+      ? `${s.label} am ${longDay(s.date)} hast du nicht gemacht. Du kannst die Einheit am ${longDay(day)} nachholen.`
+      : `${s.label} am ${longDay(s.date)} hast du nicht gemacht. In den nächsten Tagen ist kein passender Tag frei, weil zwischen zwei Krafttagen ein Tag Pause liegen soll. Du kannst die Einheit weglassen.`,
+    day ? { date: day } : { status: 'skipped' }, day ? MOVE : ['Weglassen', 'Nichts ändern']);
   }
   return out;
 }
